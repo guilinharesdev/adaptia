@@ -45,6 +45,8 @@ def get_pg_uri() -> str:
     return db.get_uri()
 
 _conn = None
+_ctx = {}
+PG_URI = get_pg_uri()
 
 def db():
     """Conexão com reconexão automática caso o Neon encerre por inatividade."""
