@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="AdaptIA — plataforma de estudos adaptativa com IA. Entre e comece a estudar.">
+<title>AdaptIA · Entrar</title>
+<style>
+:root{
+  --bg:#0f1226;
+  --bg-soft:#171a33;
+  --card:#1e2244;
+  --card-2:#262b52;
+  --border:#343a6b;
+  --text:#eef0ff;
+  --muted:#a4a9d4;
+  --accent:#7c6cff;
+  --accent-2:#5dd9d1;
+  --good:#4ade80;
+  --warn:#fbbf24;
+  --bad:#f87171;
+  --grad:linear-gradient(135deg,#7c6cff 0%,#5dd9d1 100%);
+  --radius:16px;
+  --shadow:0 10px 30px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px}
+body{
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:radial-gradient(1200px 600px at 10% -10%,#22264d 0%,transparent 60%),
+             radial-gradient(900px 500px at 110% 10%,#1b2a44 0%,transparent 55%),var(--bg);
+  color:var(--text);
+  min-height:100vh; line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:24px 16px;
+}
+a{color:var(--accent-2)}
+.wrap{width:100%;max-width:460px}
+.brand{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:8px}
+.brand .logo{
+  width:44px;height:44px;border-radius:12px;background:var(--grad);
+  display:grid;place-items:center;font-size:24px;color:#0f1226;font-weight:900;
+  box-shadow:0 4px 18px rgba(124,108,255,.55);
+}
+.brand .nm{font-weight:800;font-size:clamp(1.5rem,6vw,1.9rem);letter-spacing:.3px}
+.tagline{color:var(--muted);text-align:center;font-size:.92rem;margin-bottom:22px}
+.stats-line{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+.stats-line span{
+  font-size:.8rem;font-weight:700;color:var(--accent-2);
+  background:rgba(93,217,209,.1);border:1px solid rgba(93,217,209,.25);
+  padding:4px 12px;border-radius:999px;
+}
+.card{
+  background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:26px;
+  animation:pop .3s ease;
+}
+@keyframes pop{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+.tabs{display:flex;gap:6px;background:var(--bg-soft);padding:5px;border-radius:12px;margin-bottom:18px}
+.tabs button{flex:1;padding:10px;border-radius:9px;font-weight:700;color:var(--muted);font-size:.95rem;transition:.15s;border:none;background:none;cursor:pointer;font-family:inherit}
+.tabs button.active{background:var(--grad);color:#0f1226}
+.field{margin-bottom:14px}
+.field label{display:block;font-weight:700;font-size:.86rem;margin-bottom:6px}
+.field input{
+  width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--border);
+  background:var(--bg-soft);color:var(--text);font-size:1rem;font-family:inherit;
+  transition:.15s;outline:none;
+}
+.field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(124,108,255,.25)}
+.field input::placeholder{color:#6b70a0}
+.av-label{font-weight:700;font-size:.86rem;margin-bottom:6px}
+.av-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.av-grid button{font-size:1.5rem;padding:9px 0;border-radius:10px;border:1px solid var(--border);background:var(--bg-soft);cursor:pointer;transition:.15s;font-family:inherit}
+.av-grid button:hover{transform:scale(1.12)}
+.av-grid button.sel{border-color:var(--accent-2);background:var(--card-2);box-shadow:0 0 0 2px rgba(93,217,209,.35)}
+.err{
+  display:none;background:rgba(248,113,113,.14);color:#fecaca;
+  border:1px solid rgba(248,113,113,.35);border-radius:10px;
+  padding:10px 12px;font-size:.88rem;margin-bottom:12px;
+}
+.btn{
+  width:100%;padding:13px;border-radius:12px;font-weight:800;font-size:1rem;
+  cursor:pointer;font-family:inherit;transition:.15s;border:none;
+}
+.btn.primary{background:var(--grad);color:#0f1226}
+.btn.primary:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(124,108,255,.45)}
+.btn:disabled{opacity:.55;cursor:wait;transform:none}
+.btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--border);margin-top:12px;font-weight:600}
+.btn.ghost:hover{color:var(--text);border-color:var(--muted)}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.78rem;margin:16px 0 0}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--border)}
+.guest-note{color:var(--muted);font-size:.8rem;text-align:center;margin-top:8px}
+/* mini-ranking */
+.top-box{margin-top:22px}
+.top-title{display:flex;align-items:center;gap:8px;font-weight:800;font-size:.95rem;margin-bottom:10px;justify-content:center}
+.top-row{
+  display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:11px;
+  background:var(--bg-soft);border:1px solid var(--border);margin-bottom:7px;
+}
+.top-row .med{font-size:1.3rem;width:28px;text-align:center}
+.top-row .av{font-size:1.3rem}
+.top-row .nm{flex:1;font-weight:700;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-row .xpv{color:var(--warn);font-weight:800;font-size:.88rem}
+.foot{color:var(--muted);font-size:.75rem;text-align:center;margin-top:24px}
+.foot code{color:var(--accent-2)}
+.spinner{width:22px;height:22px;border:3px solid var(--border);border-top-color:var(--accent-2);border-radius:50%;margin:30px auto;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loading{display:none;text-align:center}
+@media (max-width:480px){
+  .card{padding:20px}
+  .av-grid{grid-template-columns:repeat(5,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <span class="logo">A</span>
+    <span class="nm">AdaptIA</span>
+  </div>
+  <p class="tagline">Uma IA que se adapta a você · ENEM &amp; SAT · XP, medalhas e ranking 🏆</p>
+  <div class="stats-line">
+    <span>3.100 questões</span><span>6 matérias</span><span>62 tópicos</span>
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <button id="tab-login" class="active" type="button">Entrar</button>
+      <button id="tab-reg" type="button">Criar conta</button>
+    </div>
+
+    <form id="form-login" autocomplete="on">
+      <div class="field"><label for="au-email">E-mail</label>
+        <input type="email" id="au-email" placeholder="voce@email.com" autocomplete="email" required></div>
+      <div class="field"><label for="au-pass">Senha</label>
+        <input type="password" id="au-pass" placeholder="sua senha" autocomplete="current-password" required></div>
+      <div class="err" id="au-err"></div>
+      <button class="btn primary" id="au-submit" type="submit">Entrar →</button>
+    </form>
+
+    <form id="form-reg" style="display:none" autocomplete="on">
+      <div class="field"><label for="ar-name">Nome ou apelido</label>
+        <input type="text" id="ar-name" placeholder="Ex.: Marina" maxlength="40" autocomplete="name" required></div>
+      <div class="field"><label for="ar-email">E-mail</label>
+        <input type="email" id="ar-email" placeholder="voce@email.com" autocomplete="email" required></div>
+      <div class="field"><label for="ar-pass">Senha (mín. 6 caracteres)</label>
+        <input type="password" id="ar-pass" placeholder="••••••" autocomplete="new-password" minlength="6" required></div>
+      <div class="field"><label for="ar-pass2">Confirmar senha</label>
+        <input type="password" id="ar-pass2" placeholder="••••••" autocomplete="new-password" minlength="6" required></div>
+      <div class="field"><div class="av-label">Escolha seu avatar</div>
+        <div class="av-grid" id="ar-avatars"></div></div>
+      <div class="err" id="ar-err"></div>
+      <button class="btn primary" id="ar-submit" type="submit">Criar conta →</button>
+    </form>
+
+    <div class="or">ou</div>
+    <button class="btn ghost" id="guest" type="button">👨‍💻 Entrar como convidado</button>
+    <p class="guest-note">No modo convidado o progresso fica salvo só no navegador.</p>
+  </div>
+
+  <div class="top-box" id="top-box">
+    <div class="top-title">🏆 Liderança atual</div>
+    <div id="top-list"><div class="spinner"></div></div>
+  </div>
+
+  <p class="foot">AdaptIA · progresso salvo em PostgreSQL · <code>/app</code> para a plataforma</p>
+</div>
+
+<script>
+"use strict";
+const TKEY='adaptia_token', GKEY='adaptia_guest';
+const AVATARS=['🦊','🐼','🦁','🐸','🐙','🦉','🐯','🐺','🐨','🦄','🦖','🐝','🐬','🥷','🧙','🚀','🌟','🍀','⚡','🔥'];
+let _selAvatar='🦊';
+
+const $=s=>document.querySelector(s);
+
+async function api(path, opt={}){
+  opt.headers=Object.assign({'Content-Type':'application/json'}, opt.headers||{});
+  const tok=localStorage.getItem(TKEY);
+  if(tok) opt.headers['Authorization']='Bearer '+tok;   // essencial p/ o "já logado"
+  const r=await fetch(path,opt);
+  let j=null; try{ j=await r.json(); }catch(e){}
+  if(!r.ok) throw new Error((j&&j.error)||('Erro '+r.status));
+  return j;
+}
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
+
+/* -------- início: já logado? -------- */
+(async function(){
+  const tok=localStorage.getItem(TKEY);
+  if(tok){
+    try{ await api('/api/me'); location.replace('/app'); return; }
+    catch(e){ localStorage.removeItem(TKEY); }
+  }
+  // mini-ranking (prova social)
+  try{
+    const j=await api('/api/ranking');
+    const top=(j.ranking||[]).slice(0,3);
+    const medals=['🥇','🥈','🥉'];
+    $('#top-list').innerHTML = top.length
+      ? top.map((r,i)=>`<div class="top-row"><span class="med">${medals[i]}</span><span class="av">${esc(r.avatar)}</span><span class="nm">${esc(r.name)}</span><span class="xpv">${r.xp} XP</span></div>`).join('')
+      : '<p style="color:var(--muted);text-align:center;font-size:.85rem;padding:6px">Ninguém estudou ainda — seja o primeiro! 🚀</p>';
+  }catch(e){ $('#top-box').style.display='none'; }
+})();
+
+/* -------- abas -------- */
+function tab(which){
+  const login = which==='login';
+  $('#tab-login').classList.toggle('active', login);
+  $('#tab-reg').classList.toggle('active', !login);
+  $('#form-login').style.display = login?'':'none';
+  $('#form-reg').style.display   = login?'none':'';
+  $('#au-err').style.display='none';
+  $('#ar-err').style.display='none';
+}
+$('#tab-login').onclick=()=>tab('login');
+$('#tab-reg').onclick=()=>tab('reg');
+
+/* -------- avatares -------- */
+(function(){
+  const g=$('#ar-avatars');
+  g.innerHTML=AVATARS.map(a=>`<button type="button" data-av="${a}">${a}</button>`).join('');
+  [...g.querySelectorAll('button')].forEach(b=>b.onclick=()=>{
+    _selAvatar=b.dataset.av;
+    [...g.querySelectorAll('button')].forEach(x=>x.classList.toggle('sel',x===b));
+  });
+  g.querySelector('button').classList.add('sel');
+})();
+
+/* -------- fluxos -------- */
+function showErr(sel,msg){ const e=$(sel); e.textContent=msg; e.style.display='block'; }
+function busy(id,b){ const el=$(id); el.disabled=b; el.textContent=b?'Aguarde…':(id==='au-submit'?'Entrar →':'Criar conta →'); }
+function goApp(){ localStorage.removeItem(GKEY); location.href='/app'; }
+
+$('#form-login').onsubmit=async ev=>{
+  ev.preventDefault();
+  $('#au-err').style.display='none';
+  busy('#au-submit',true);
+  try{
+    const j=await api('/api/login',{method:'POST',body:JSON.stringify({
+      email:$('#au-email').value, password:$('#au-pass').value})});
+    localStorage.setItem(TKEY,j.token);
+    goApp();
+  }catch(e){ showErr('#au-err',e.message); busy('#au-submit',false); }
+};
+
+$('#form-reg').onsubmit=async ev=>{
+  ev.preventDefault();
+  const name=$('#ar-name').value.trim(), email=$('#ar-email').value.trim(),
+        p1=$('#ar-pass').value, p2=$('#ar-pass2').value;
+  if(name.length<2) return showErr('#ar-err','Digite seu nome (mín. 2 caracteres).');
+  if(p1.length<6)   return showErr('#ar-err','A senha precisa de 6+ caracteres.');
+  if(p1!==p2)       return showErr('#ar-err','As senhas não conferem.');
+  $('#ar-err').style.display='none';
+  busy('#ar-submit',true);
+  try{
+    const j=await api('/api/register',{method:'POST',body:JSON.stringify({
+      name, email, password:p1, avatar:_selAvatar})});
+    localStorage.setItem(TKEY,j.token);
+    goApp();
+  }catch(e){ showErr('#ar-err',e.message); busy('#ar-submit',false); }
+};
+
+$('#guest').onclick=()=>{
+  localStorage.setItem(GKEY,'1');
+  location.href='/app';
+};
+</script>
+</body>
+</html>
