@@ -44,23 +44,28 @@ def get_pg_uri() -> str:
     db = pgserver.get_server(str(DATA_DIR))
     return db.get_uri()
 
+_conn = None
 
 def db():
-    """Conexão por request (commit explícito nas rotas)."""
-    if "conn" not in _ctx:
+    """Conexão com reconexão automática caso o Neon encerre por inatividade."""
+    conn = _ctx.get("conn")
+    if conn is None or conn.closed != 0:
         _ctx["conn"] = psycopg2.connect(PG_URI)
+        return _ctx["conn"]
+
+    try:
+        # Testa se o Neon não derrubou o socket silenciosamente
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1")
+    except psycopg2.Error:
+        try:
+            conn.close()
+        except Exception:
+            pass
+        _ctx["conn"] = psycopg2.connect(PG_URI)
+
     return _ctx["conn"]
 
-
-_ctx = {}
-PG_URI = get_pg_uri()
-
-# aplica o schema (idempotente)
-with psycopg2.connect(PG_URI) as c, c.cursor() as cur:
-    cur.execute(SCHEMA_PATH.read_text(encoding="utf-8"))
-
-
-@atexit.register
 def _close():
     try:
         _ctx["conn"].close()
