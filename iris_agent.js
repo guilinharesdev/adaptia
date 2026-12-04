@@ -1,17 +1,21 @@
 // ================================================================
-// IRIS Agent — servidor local do agente de IA da ÍRIS (v4)
+// IRIS Agent — servidor do agente de IA da ÍRIS (v5)
 // Uso: node /home/z/my-project/scripts/iris_agent.js
-// API:
-//   GET  /ping   → {ok:true} (o HTML usa para badge online/offline)
-//   POST /ask    → {answer, source:'agent'} | {error}
+// Serve na MESMA origem: a plataforma (adaptia.html) + a API de IA.
+// Rotas:
+//   GET  /            → a plataforma adaptia.html
+//   GET  /ping        → {ok:true} (o HTML usa para badge online/offline)
+//   POST /ask         → {answer, source:'agent'} | {error}
 // Body de /ask:
 //   { message: string, context: string, history: [{role,content}] }
 //   context = resumo do aluno montado no front (θ, tópicos, streak…)
 // ================================================================
 import http from 'node:http';
+import fs from 'node:fs/promises';
 import ZAI from '/home/z/.bun/install/cache/z-ai-web-dev-sdk/0.0.18@@@1/dist/index.js';
 
 const PORT = 8787;
+const HTML_PATH = '/home/z/my-project/download/adaptia.html';
 const MAX_HIST = 14;          // mensagens de histórico (7 turnos) — controla token
 const zai = await ZAI.create();
 
@@ -79,11 +83,28 @@ const CORS = {
 
 const server = http.createServer(async (req, res) => {
   const json = (code, obj) => res.writeHead(code, CORS).end(JSON.stringify(obj));
+  const p = (req.url || '/').split('?')[0]; // ignora query string
 
   if (req.method === 'OPTIONS') return res.writeHead(204, CORS).end();
-  if (req.method === 'GET' && req.url === '/ping') return json(200, { ok: true, agent: 'iris', v: 4 });
 
-  if (req.method === 'POST' && req.url === '/ask') {
+  // plataforma servida na mesma origem: sem CORS, sem mixed-content
+  if (req.method === 'GET' && (p === '/' || p === '/index.html' || p === '/adaptia.html')) {
+    try {
+      const html = await fs.readFile(HTML_PATH);
+      // Content-Length + Connection: close (estável no Chromium; keep-alive aqui causa re-navegação)
+      return res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Length': Buffer.byteLength(html),
+        'Connection': 'close',
+      }).end(html);
+    } catch (e) {
+      return json(500, { error: 'adaptia.html não encontrado em ' + HTML_PATH });
+    }
+  }
+
+  if (req.method === 'GET' && p === '/ping') return json(200, { ok: true, agent: 'iris', v: 5 });
+
+  if (req.method === 'POST' && p === '/ask') {
     let raw = '';
     req.on('data', d => { raw += d; if (raw.length > 200000) req.destroy(); });
     req.on('end', async () => {

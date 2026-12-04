@@ -6564,6 +6564,7 @@ try{ IrisAvatar.init(); }catch(e){}
 /* ============ DICIONARIO DE CONCEITOS POR TOPICO ============ */
 const IRIS_CONCEPTS = {};
 function _ic(k,n,d,f){ IRIS_CONCEPTS[k]={n:n,d:d}; if(f) IRIS_CONCEPTS[k].f=f; }
+try{ window.IRIS=IRIS; }catch(e){} /* exposto p/ inspeção e testes */
 
 /* ============ DICIONARIO DE CONCEITOS POR TOPICO ============ */IRIS_CONCEPTS["porcentagem"]={n:"Porcentagem",d:"Parte de um todo dividido em 100. Três relações básicas: <b>parte = %×total</b>, <b>% = parte/total×100</b>, <b>total = parte/%</b>. A armadilha clássica são as <b>variações sucessivas</b> (ver MAT-011): nunca some percentuais aplicados em bases diferentes — multiplique os fatores."}
 IRIS_CONCEPTS["regra de tres"]={n:"Regra de Três",d:"Relaciona grandezas proporcionais. Antes de montar a proporção, pergunte: <b>quando uma aumenta, a outra aumenta (direta) ou diminui (inversa)?</b> Inversa: uma grandeza entra invertida (recíproco).",f:"3 dinheiros → 5 pães · 9 dinheiros → x → x=9×5/3"
@@ -6771,6 +6772,7 @@ function irisToggle(){
   p.classList.toggle('open',IRIS.open);
   const ping=document.getElementById('irisPing'); if(ping) ping.style.display = IRIS.open? 'none':'';
   if(IRIS.open){
+    irisAgentBadge();
     irisProbeAgent();
     if(!IRIS.greeted){ IRIS.greeted=true; setTimeout(irisGreet,150); }
     setTimeout(function(){ try{document.getElementById('irisInput').focus();}catch(e){} },120);
@@ -7005,11 +7007,8 @@ function irisRespond(text){
     if(typeof local==='string'){
       if(local) { irisTyping(false); irisAddMsg(local,'iris'); }
       return; }
-    /* não resolvido localmente → agente IA (se online) */
-    if(IRIS.agentOnline){ irisAskAgent(text); return; }
-    irisTyping(false);
-    const fb=irisFallback(text, n);
-    if(fb) irisAddMsg(fb,'iris');
+    /* não resolvido localmente → agente IA (sonda sozinho; se offline cai no fallback) */
+    irisAskAgent(text);
   }, delay); }
 /* resposta 100% local (comandos + conceitos) — null = deixa pro agente */
 function irisLocalAnswer(text, n){
@@ -7034,51 +7033,76 @@ function irisLocalAnswer(text, n){
 /* strip: remove prefixos interrogativos para achar o conceito */
 function irisStripQuestion(n){
   return n.replace(/^(o que (e|significa|sao) |qual (e|significa) |explique me |explique |explica me |explica |me ensina |defina |conceito de |como funciona o |fale sobre |fale de |entendi nada de )+/,'').trim(); }
-/* fallback offline (motor local v3, sem agente) */
-function irisFallback(text, n){
+/* fallback offline: tenta o banco; senão mensagem honesta + chip de reconexão */
+function irisFallback(text){
   const eq=irisExplain(text);
   if(eq){
-    return 'Achei o item mais próximo no banco:<br>'
+    irisAddMsg('Achei o item mais próximo no banco:<br>'
       +'<span class="sub">'+irisEsc(String(eq.t).slice(0,160))+'…</span><br>'
-      +'💡 <b>Por quê:</b> '+eq.exp+'<br><span class="sub">Se não era essa, me diga o código da questão (ex.: MAT-011).</span>'; }
-  return 'No agente IA estou <b>offline</b> agora, e isso está fora do meu repertório local. 💜<br>'
-    +'Ligue o agente: <b>node /home/z/my-project/scripts/iris_agent.js</b> — aí eu converso sobre <b>qualquer assunto</b>.<br>'
-    +'Offline eu domino: conceitos dos 62 tópicos, o banco de 3.100 itens, seu desempenho e os simulados.'; }
+      +'💡 <b>Por quê:</b> '+eq.exp+'<br><span class="sub">Se não era essa, me diga o código da questão (ex.: MAT-011).</span>','iris');
+    return; }
+  IRIS.lastBroad=text;
+  irisAddMsg('O agente IA está <b>offline</b> — não alcanço meu servidor de IA agora. 💜<br>'
+    +'No <b>modo local</b> eu domino: conceitos dos 62 tópicos, o banco de 3.100 itens, seu desempenho e os simulados.<br>'
+    +'Toque abaixo para eu tentar reconectar — se o servidor responder, eu reenvio sua pergunta automaticamente:',
+    'iris',
+    [{ask:'reconectar o agente'}]); }
 
-/* ============ AGENTE DE IA (servidor local) ============ */
-IRIS.agentOnline=false; IRIS.agentUrl='http://127.0.0.1:8787';
-/* detecta o agente ao abrir o painel; badge no header */
+/* ============ AGENTE DE IA (descoberta de endpoint) ============ */
+IRIS.agentUrl=null; IRIS.agentBusy=false; IRIS.lastBroad=null;
+IRIS.endpoints=['','http://c-6b12d02b-1463cd94-dada5b839bfe:8787','http://127.0.0.1:8787'];
+try{ const _m=localStorage.getItem('irisAgentUrl'); if(_m){ IRIS.endpoints=[_m].concat(IRIS.endpoints); IRIS.agentUrl=_m; } }catch(e){}
+/* sondagem paralela: o 1º endpoint que responder /ping vence (''= mesma origem) */
+function irisProbeAll(){
+  return new Promise(function(res){
+    const eps=IRIS.endpoints.slice(0,4); let left=eps.length, win=-1;
+    eps.forEach(function(ep, idx){
+      const base=(ep==='.')? '': ep;
+      let sig=null; try{ if(typeof AbortController==='function') sig=new AbortController(); }catch(e){}
+      const to=setTimeout(function(){ try{ if(sig) sig.abort(); }catch(e){} }, 2600);
+      fetch(base+'/ping', sig? {signal:sig.signal}:{})
+        .then(function(r){ if(r.ok && win===-1) win=idx; })
+        .catch(function(){})
+        .finally(function(){ clearTimeout(to); if(--left===0) res(win===-1? null : (eps[win]||'.')); }); }); }); }
+/* detecta o agente ao abrir o painel e no boot; badge no header */
 function irisProbeAgent(){
-  fetch(IRIS.agentUrl+'/ping', {method:'GET'}).then(function(r){ if(r.ok){ IRIS.agentOnline=true; } })
-    .catch(function(){ IRIS.agentOnline=false; })
-    .finally(function(){ irisAgentBadge(); }); }
+  irisProbeAll().then(function(u){ IRIS.agentUrl=u;
+    if(u){ try{ localStorage.setItem('irisAgentUrl',u); }catch(e){} }
+    irisAgentBadge(); }); }
 function irisAgentBadge(){
-  const st=document.getElementById('irisStatus'); if(!st) return;
-  st.innerHTML = IRIS.agentOnline
+  const st=document.getElementById('irisStatus');
+  if(!st){ if(!irisAgentBadge._r) irisAgentBadge._r=setTimeout(function(){ irisAgentBadge._r=null; irisAgentBadge(); },400); return; }
+  st.innerHTML = IRIS.agentUrl
     ? '<span class="iris-dot"></span> agente IA conectado · responde tudo'
-    : '<span class="iris-dot" style="background:var(--muted);box-shadow:none"></span> modo local · conceitos e dados'; }
+    : '<span class="iris-dot" style="background:var(--muted);box-shadow:none"></span> modo local · IA offline'; }
 /* contexto do aluno enviado ao agente */
 function irisContextForAgent(){
   try{
     const w=irisTopicWorst(3).map(function(x){return irisTopicLabel(x.k)+' '+x.pct+'%';});
     return 'Aluno: '+(irisName()||'sem nome')+' · θ '+irisLvl().toFixed(1)+'/10 · '+(state.global.questions||0)+' questões · '+(irisGlobalPct()===null?'sem':irisGlobalPct()+'% acerto')+' · streak '+irisStreak()+' dia(s) · fracos: '+(w.join(', ')||'sem amostra');
   }catch(e){ return ''; } }
-/* pergunta ao agente; mantém 'digitando' até a resposta chegar */
+/* pergunta ao agente — auto-reconecta: se sem endpoint válido, sonda antes */
 function irisAskAgent(text){
+  if(IRIS.agentBusy) return; IRIS.agentBusy=true;
   irisTyping(true);
-  const body={ message:text, context:irisContextForAgent(), history:[] };
-  fetch(IRIS.agentUrl+'/ask', { method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(body) })
-  .then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.json(); })
-  .then(function(j){
-    irisTyping(false);
-    if(j && j.answer){ irisAddMsg(irisMdLite(j.answer),'iris'); }
-    else throw new Error('sem resposta'); })
-  .catch(function(){
-    IRIS.agentOnline=false; irisAgentBadge();
-    irisTyping(false);
-    irisAddMsg(irisFallback(text, IRIS.norm(text)),'iris'); }); }
+  let to=null;
+  const ready=IRIS.agentUrl? Promise.resolve(IRIS.agentUrl) : irisProbeAll();
+  ready.then(function(u){
+    if(!u) throw new Error('sem endpoint');
+    IRIS.agentUrl=u;
+    const base=(u==='.')? '': u;
+    let sig=null; try{ if(typeof AbortController==='function') sig=new AbortController(); }catch(e){}
+    to=setTimeout(function(){ try{ if(sig) sig.abort(); }catch(e){} }, 35000);
+    return fetch(base+'/ask',{ method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ message:text, context:irisContextForAgent(), history:[] }),
+      signal: sig? sig.signal: undefined })
+    .then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.json(); })
+    .then(function(j){ if(j && j.answer){ irisAddMsg(irisMdLite(j.answer),'iris'); }
+      else throw new Error('sem resposta'); }); })
+  .catch(function(){ IRIS.agentUrl=null; try{ localStorage.removeItem('irisAgentUrl'); }catch(e){}
+    irisAgentBadge(); irisFallback(text); })
+  .then(function(){ if(to) clearTimeout(to); irisTyping(false); IRIS.agentBusy=false; }); }
 /* markdown mínimo → HTML seguro (negrito, itálico, código, listas, quebras) */
 function irisMdLite(s){
   let h=irisEsc(String(s||''));
@@ -7086,6 +7110,21 @@ function irisMdLite(s){
        .replace(/(^|\s)\*([^*\n]+)\*/g,'$1<i>$2</i>')
        .replace(/`([^`\n]+)`/g,'<span class="formula">$1</span>');
   return h.replace(/\n/g,'<br>'); }
+/* intent: reconectar o agente (chip do fallback) — escaneada por último */
+IRIS_INTENTS.push({id:'agent_reconnect', p:/reconect(ar|e|a|o)|agente ia/,
+  fn:function(){
+    IRIS.agentUrl=null; irisTyping(true);
+    irisProbeAll().then(function(u){
+      irisTyping(false);
+      if(u){ IRIS.agentUrl=u; try{ localStorage.setItem('irisAgentUrl',u); }catch(e){} irisAgentBadge();
+        if(IRIS.lastBroad){ const q=IRIS.lastBroad; IRIS.lastBroad=null;
+          irisAddMsg('Agente reconectado ✓ — reenviando sua pergunta…','iris'); irisAskAgent(q); }
+        else irisAddMsg('Agente IA reconectado ✓ — agora eu respondo <b>qualquer coisa</b>. Pode perguntar! 💜','iris'); }
+      else { irisAgentBadge();
+        irisAddMsg('Ainda <b>offline</b> — o servidor de IA não respondeu à sondagem. 💜<br>'
+          +'Para a IA funcionar sempre, abra a plataforma pelo endereço do agente: <span class="formula">http://c-6b12d02b-1463cd94-dada5b839bfe:8787</span><br>'
+          +'O modo local continua todo funcional: conceitos, banco de itens, desempenho e simulados.','iris'); } });
+    return ''; }});
 
 /* ============ avisos proativos ============ */
 function irisPingOn(on){
