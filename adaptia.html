@@ -375,6 +375,58 @@ tr:last-child td{border-bottom:none}
   .av-grid{grid-template-columns:repeat(5,1fr)}
   #acc-chip .chip-nm{display:none}
 }
+/* ============ IRIS - Tutor IA (v3, avatar canvas) ============ */
+.iris-fab{position:fixed;right:18px;bottom:88px;z-index:900;display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,#7c6cff 0%,#5dd9d1 100%);border:none;border-radius:999px;padding:10px 16px 10px 12px;cursor:pointer;color:#0f1226;font-weight:800;font-size:.95rem;box-shadow:0 10px 30px rgba(124,108,255,.45);transition:transform .25s,box-shadow .25s}
+.iris-fab:hover{transform:translateY(-3px) scale(1.03);box-shadow:0 14px 36px rgba(93,217,209,.5)}
+.iris-fab .av-wrap{width:38px;height:38px;flex:none;position:relative}
+.iris-fab .av-wrap canvas{width:100%;height:100%;display:block;border-radius:50%}
+.iris-fab .ping{position:absolute;top:-2px;right:-2px;width:12px;height:12px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 0 rgba(251,191,36,.7);animation:irisPing 2s infinite}
+@keyframes irisPing{0%{box-shadow:0 0 0 0 rgba(251,191,36,.7)}70%{box-shadow:0 0 0 10px rgba(251,191,36,0)}100%{box-shadow:0 0 0 0 rgba(251,191,36,0)}}
+.iris-panel{position:fixed;right:14px;bottom:150px;z-index:901;width:min(400px,calc(100vw - 28px));max-height:min(72vh,640px);display:none;flex-direction:column;background:var(--bg-soft);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow);overflow:hidden;animation:irisPop .28s cubic-bezier(.2,.9,.3,1.2)}
+.iris-panel.open{display:flex}
+@keyframes irisPop{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}
+.iris-head{display:flex;align-items:center;gap:12px;padding:14px 16px 12px;background:linear-gradient(135deg,rgba(124,108,255,.22),rgba(93,217,209,.14));border-bottom:1px solid var(--border)}
+.iris-head .av{width:52px;height:52px;flex:none}
+.iris-head .av canvas{width:100%;height:100%;display:block}
+.iris-head .tt{flex:1;min-width:0}
+.iris-head .nm{font-weight:800;font-size:1.05rem;display:flex;align-items:center;gap:7px}
+.iris-head .nm .tag{font-size:.7rem;font-weight:600;color:var(--accent-2)}
+.iris-head .st{font-size:.78rem;color:var(--muted);display:flex;align-items:center;gap:6px;margin-top:2px}
+.iris-dot{width:8px;height:8px;border-radius:50%;background:var(--good);display:inline-block;box-shadow:0 0 8px rgba(74,222,128,.8);animation:irisBlink 2.6s infinite}
+@keyframes irisBlink{0%,100%{opacity:1}50%{opacity:.35}}
+.iris-x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.25rem;line-height:1;padding:6px 8px;border-radius:8px}
+.iris-x:hover{color:var(--text);background:var(--card-2)}
+.iris-log{flex:1;overflow-y:auto;padding:14px 14px 6px;display:flex;flex-direction:column;gap:10px;min-height:180px}
+.iris-msg{display:flex;gap:8px;max-width:100%;animation:irisMsg .3s ease}
+@keyframes irisMsg{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.iris-msg .mav{width:30px;height:30px;flex:none;margin-top:2px}
+.iris-msg .mav canvas{width:100%;height:100%;display:block}
+.iris-bub{background:var(--card);border:1px solid var(--border);border-radius:4px 14px 14px 14px;padding:10px 13px;font-size:.92rem;line-height:1.45;max-width:calc(100% - 44px);word-break:break-word}
+.iris-msg.me{flex-direction:row-reverse}
+.iris-msg.me .iris-bub{background:rgba(124,108,255,.16);border-color:rgba(124,108,255,.35);border-radius:14px 4px 14px 14px}
+.iris-msg.me .mav{display:none}
+.iris-bub b{color:var(--accent-2)}
+.iris-bub .sub{color:var(--muted);font-size:.85rem}
+.iris-bub .formula{display:block;background:rgba(124,108,255,.12);border:1px solid rgba(124,108,255,.3);border-radius:8px;padding:6px 10px;margin:6px 0;font-size:.9rem;color:var(--accent-2);font-weight:700}
+.iris-typing{display:inline-flex;gap:4px;padding:4px 2px;align-items:center}
+.iris-typing i{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:irisTy 1.2s infinite}
+.iris-typing i:nth-child(2){animation-delay:.2s}
+.iris-typing i:nth-child(3){animation-delay:.4s}
+@keyframes irisTy{0%,60%,100%{transform:none;opacity:.4}30%{transform:translateY(-4px);opacity:1}}
+.iris-chips{display:flex;gap:8px;flex-wrap:wrap;padding:8px 14px 4px}
+.iris-chip{background:none;border:1px solid rgba(124,108,255,.5);color:var(--accent);border-radius:999px;padding:6px 13px;font-size:.82rem;cursor:pointer;transition:all .2s;font-weight:600}
+.iris-chip:hover{background:rgba(124,108,255,.18);border-color:var(--accent)}
+.iris-in{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--border)}
+.iris-in input{flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 13px;color:var(--text);font-size:.92rem;outline:none;min-width:0}
+.iris-in input:focus{border-color:var(--accent)}
+.iris-in button{background:linear-gradient(135deg,#7c6cff,#5dd9d1);border:none;border-radius:12px;width:44px;flex:none;cursor:pointer;color:#0f1226;font-size:1.1rem;transition:transform .15s}
+.iris-in button:hover{transform:scale(1.06)}
+.iris-err{color:var(--bad);font-weight:700}
+@media(max-width:640px){
+.iris-fab{right:12px;bottom:78px;padding:8px 13px 8px 9px}
+.iris-panel{right:7px;bottom:140px;width:calc(100vw - 14px);max-height:70vh}
+.iris-fab .lbl{display:none}
+}
 </style>
 </head>
 <body>
@@ -656,6 +708,30 @@ tr:last-child td{border-bottom:none}
 </main>
 
 <div id="toast"></div>
+
+<!-- IRIS - botao flutuante -->
+<button class="iris-fab" id="irisFab" aria-label="Conversar com a ÍRIS" onclick="irisToggle()">
+  <span class="av-wrap"><canvas id="irisFabAv" width="96" height="96"></canvas><span class="ping" id="irisPing"></span></span>
+  <span class="lbl">Falar com a ÍRIS</span>
+</button>
+<!-- IRIS - painel -->
+<div class="iris-panel" id="irisPanel" role="dialog" aria-label="Tutor ÍRIS">
+  <div class="iris-head">
+    <div class="av"><canvas id="irisHeadAv" width="120" height="120"></canvas></div>
+    <div class="tt">
+      <div class="nm">ÍRIS <span class="tag">IA AdaptIVA</span></div>
+      <div class="st"><span class="iris-dot"></span><span id="irisStatus">online · lendo seu progresso</span></div>
+    </div>
+    <button class="iris-x" onclick="irisToggle()" aria-label="Fechar">✕</button>
+  </div>
+  <div class="iris-log" id="irisLog"></div>
+  <div class="iris-chips" id="irisChips"></div>
+  <div class="iris-in">
+    <input id="irisInput" type="text" maxlength="500" placeholder="Pergunte à ÍRIS…" autocomplete="off"
+      onkeydown="if(event.key==='Enter'){irisSend()}">
+    <button onclick="irisSend()" aria-label="Enviar">➤</button>
+  </div>
+</div>
 
 <script>
 /* =====================================================================
@@ -5917,6 +5993,8 @@ function emShowResults(a){
       <button class="btn ghost grow" onclick="mockHome()">Simulados</button>
     </div>
   </div>`;
+
+  try{ if(typeof irisAfterExam==='function') irisAfterExam('enem', a.media); }catch(e){}
 }
 function flatTotal(a){ return emFlat(a.m, a.day).length; }
 function emWeak(a){
@@ -6355,7 +6433,799 @@ async function boot(){
     show('onboard');
   }
 }
+/* ================================================================
+   IRIS v3 - Tutor IA conversacional, treinada no conteudo da plataforma.
+   Engine de intencao + dicionario de conceitos por topico + avatar canvas.
+   ================================================================ */
+const IRIS = { open:false, greeted:false, mood:'idle', mouse:{x:.5,y:.5},
+  norm(s){ return s.toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim(); } };
+
+/* ============ AVATAR PROCEDURAL EM CANVAS ============ */
+const IrisAvatar = {
+  canvases:[], t:0, pupil:1, pupilTarget:1,
+  init(){
+    this.canvases=[
+      {el:document.getElementById('irisFabAv'), s:96},
+      {el:document.getElementById('irisHeadAv'), s:120}];
+    const self=this;
+    window.addEventListener('mousemove', function(e){
+      self.mouse.x=e.clientX/window.innerWidth;
+      self.mouse.y=e.clientY/window.innerHeight; }, {passive:true});
+    const tick=function(){ self.frame(); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick); },
+  spawn(el, s){ this.canvases.push({el:el, s:s}); },
+  setMood(m){ this.pupilTarget = m==='think'? 1.9 : 1; },
+  frame(){
+    this.t+=0.016;
+    this.pupil+= (this.pupilTarget-this.pupil)*0.08;
+    for(const c of this.canvases){
+      if(!c.el || !c.el.getContext) continue;
+      const ctx=c.el.getContext('2d'); if(!ctx) continue;
+      this.draw(ctx, c.s);
+    } },
+  draw(ctx, S){
+    const cx=S/2, cy=S/2, t=this.t;
+    ctx.clearRect(0,0,S,S);
+    /* aura externa pulsante */
+    const pul=1+Math.sin(t*1.4)*0.05;
+    const R=S*0.46*pul;
+    let g=ctx.createRadialGradient(cx,cy,S*0.13, cx,cy,R);
+    g.addColorStop(0,'rgba(124,108,255,.55)');
+    g.addColorStop(.55,'rgba(93,217,209,.22)');
+    g.addColorStop(1,'rgba(15,18,38,0)');
+    ctx.fillStyle=g;
+    ctx.beginPath(); ctx.arc(cx,cy,R,0,6.2832); ctx.fill();
+    /* nucleo do orbe */
+    const Rc=S*0.30;
+    g=ctx.createRadialGradient(cx-Rc*0.35, cy-Rc*0.4, Rc*0.1, cx,cy, Rc*1.25);
+    g.addColorStop(0,'rgba(238,240,255,.95)');
+    g.addColorStop(.35,'rgba(124,108,255,.85)');
+    g.addColorStop(.8,'rgba(41,44,88,.98)');
+    g.addColorStop(1,'rgba(23,26,51,1)');
+    ctx.fillStyle=g;
+    ctx.beginPath(); ctx.arc(cx,cy,Rc,0,6.2832); ctx.fill();
+    /* textura de plasma: 3 arcos girando dentro do orbe */
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx,cy,Rc,0,6.2832); ctx.clip();
+    ctx.globalCompositeOperation='screen';
+    for(let k=0;k<3;k++){
+      const ph=t*(0.7+k*0.33)+k*2.1;
+      ctx.beginPath();
+      ctx.strokeStyle=['rgba(93,217,209,.5)','rgba(124,108,255,.45)','rgba(238,240,255,.35)'][k];
+      ctx.lineWidth=S*0.02;
+      ctx.ellipse(cx,cy, Rc*(0.55+k*0.18), Rc*(0.32+k*0.1), ph, 0, 6.2832);
+      ctx.stroke(); }
+    ctx.restore();
+    /* anel externo holografico */
+    ctx.strokeStyle='rgba(93,217,209,.6)';
+    ctx.lineWidth=Math.max(1,S*0.012);
+    ctx.beginPath(); ctx.arc(cx,cy,Rc*1.22, t*0.5, t*0.5+4.2); ctx.stroke();
+    ctx.strokeStyle='rgba(124,108,255,.45)';
+    ctx.beginPath(); ctx.arc(cx,cy,Rc*1.38, -t*0.35+1, -t*0.35+1+3.1); ctx.stroke();
+    /* particulas orbitando (blend aditivo) */
+    ctx.globalCompositeOperation='lighter';
+    for(let k=0;k<7;k++){
+      const a=t*(0.6+k*0.13)+k*0.9;
+      const rx=Rc*1.55, ry=Rc*0.55;
+      const rot=k<4? t*0.2 : -t*0.15+1;
+      const px=cx+Math.cos(a)*rx*Math.cos(rot)-Math.sin(a)*ry*Math.sin(rot);
+      const py=cy+Math.cos(a)*rx*Math.sin(rot)+Math.sin(a)*ry*Math.cos(rot);
+      const pr=S*(0.012+0.008*Math.sin(a*2+k));
+      const pg=ctx.createRadialGradient(px,py,0,px,py,pr*3);
+      pg.addColorStop(0, k%2? 'rgba(93,217,209,.9)':'rgba(124,108,255,.9)');
+      pg.addColorStop(1,'rgba(93,217,209,0)');
+      ctx.fillStyle=pg;
+      ctx.beginPath(); ctx.arc(px,py,pr*3,0,6.2832); ctx.fill(); }
+    ctx.globalCompositeOperation='source-over';
+    /* OLHO: olha para o cursor */
+    const ex=(IRIS.mouse.x-0.5)*Rc*0.34, ey=(IRIS.mouse.y-0.5)*Rc*0.30;
+    const EW=Rc*0.62, EH=Rc*0.42;
+    /* brancura do olho com leve glow */
+    g=ctx.createRadialGradient(cx+ex,cy+ey,EH*0.2, cx+ex,cy+ey,EW);
+    g.addColorStop(0,'rgba(238,240,255,.98)');
+    g.addColorStop(.8,'rgba(210,214,244,.9)');
+    g.addColorStop(1,'rgba(150,155,210,.85)');
+    ctx.fillStyle=g;
+    ctx.beginPath(); ctx.ellipse(cx+ex, cy+ey, EW, EH, 0, 0, 6.2832); ctx.fill();
+    /* iris do olho: anel teal-roxo com sulcos */
+    const irR=EH*0.78*this.pupil;
+    g=ctx.createRadialGradient(cx+ex,cy+ey,irR*0.2, cx+ex,cy+ey,irR);
+    g.addColorStop(0,'rgba(15,18,38,1)');
+    g.addColorStop(.55,'rgba(93,217,209,.95)');
+    g.addColorStop(1,'rgba(124,108,255,.95)');
+    ctx.fillStyle=g;
+    ctx.beginPath(); ctx.arc(cx+ex+ex*0.25, cy+ey+ey*0.25, irR, 0, 6.2832); ctx.fill();
+    for(let k=0;k<10;k++){
+      const aa=t*0.4+k*0.628;
+      ctx.strokeStyle='rgba(23,26,51,.35)'; ctx.lineWidth=S*0.004;
+      ctx.beginPath();
+      ctx.moveTo(cx+ex+Math.cos(aa)*irR*0.3, cy+ey+Math.sin(aa)*irR*0.3);
+      ctx.lineTo(cx+ex+Math.cos(aa)*irR, cy+ey+Math.sin(aa)*irR);
+      ctx.stroke(); }
+    /* pupila central + brilho especular */
+    ctx.fillStyle='#0f1226';
+    ctx.beginPath(); ctx.arc(cx+ex+ex*0.25, cy+ey+ey*0.25, irR*0.45, 0, 6.2832); ctx.fill();
+    ctx.fillStyle='rgba(238,240,255,.95)';
+    ctx.beginPath(); ctx.arc(cx+ex+irR*0.35, cy+ey-irR*0.3, irR*0.16, 0, 6.2832); ctx.fill();
+    ctx.fillStyle='rgba(93,217,209,.6)';
+    ctx.beginPath(); ctx.arc(cx+ex-irR*0.3, cy+ey+irR*0.35, irR*0.08, 0, 6.2832); ctx.fill();
+    /* sorriso sutil (arco) */
+    ctx.strokeStyle='rgba(93,217,209,.75)';
+    ctx.lineWidth=Math.max(1,S*0.014);
+    ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.arc(cx+ex*0.6, cy+Rc*0.62, Rc*0.22, 0.45, 2.7);
+    ctx.stroke(); }
+};
+try{ IrisAvatar.init(); }catch(e){}
+
+/* ============ DICIONARIO DE CONCEITOS POR TOPICO ============ */
+const IRIS_CONCEPTS = {};
+function _ic(k,n,d,f){ IRIS_CONCEPTS[k]={n:n,d:d}; if(f) IRIS_CONCEPTS[k].f=f; }
+
+/* ============ DICIONARIO DE CONCEITOS POR TOPICO ============ */IRIS_CONCEPTS["porcentagem"]={n:"Porcentagem",d:"Parte de um todo dividido em 100. Três relações básicas: <b>parte = %×total</b>, <b>% = parte/total×100</b>, <b>total = parte/%</b>. A armadilha clássica são as <b>variações sucessivas</b> (ver MAT-011): nunca some percentuais aplicados em bases diferentes — multiplique os fatores."}
+IRIS_CONCEPTS["regra de tres"]={n:"Regra de Três",d:"Relaciona grandezas proporcionais. Antes de montar a proporção, pergunte: <b>quando uma aumenta, a outra aumenta (direta) ou diminui (inversa)?</b> Inversa: uma grandeza entra invertida (recíproco).",f:"3 dinheiros → 5 pães · 9 dinheiros → x → x=9×5/3"
+}
+IRIS_CONCEPTS["equacao do 1 grau"]={n:"Equação do 1º Grau",d:"Igualdade com incógnita de expoente 1: <b>ax+b=0</b>. A estratégia é isolar a incógnita: passe o que estiver somando para o outro lado trocando o sinal, e divida pelo coeficiente. Transforme problemas de texto em equação antes de calcular."}
+IRIS_CONCEPTS["sistemas lineares"]={n:"Sistemas Lineares",d:"Conjunto de equações compartilhando incógnitas. Métodos: <b>adição</b> (some as equações eliminando uma variável), <b>substituição</b> (isole em uma e substitua na outra). Interpretação geométrica: 2 retas → ponto único de interseção."}
+IRIS_CONCEPTS["funcoes"]={n:"Funções",d:"Relação em que cada entrada tem <b>única</b> saída: f(x)=y. Elementos: <b>domínio</b> (entradas válidas), <b>imagem</b> (saídas), <b>lei</b> (a regra). Sempre confira o domínio antes de calcular: raiz exige radicando ≥ 0; fração exige denominador ≠ 0.",f:"f(x)=x²: entra 3 → sai 9"
+}
+IRIS_CONCEPTS["geometria pitagoras"]={n:"Teorema de Pitágoras",d:"Em triângulo <b>retângulo</b>: quadrado da hipotenusa = soma dos quadrados dos catetos.",f:"a²+b²=c²"
+}
+IRIS_CONCEPTS["geometria areas"]={n:"Áreas de Figuras Planas",d:"Fórmulas base: retângulo b×h; triângulo b×h/2; círculo πr²; trapézio (B+b)×h/2. Cuidado com <b>base de referência da altura</b> (especialmente em paralelogramos inclinados) e com unidade pedida (m² vs cm²: fator 10.000, não 100)."}
+IRIS_CONCEPTS["geometria volumes"]={n:"Volumes de Sólidos",d:"Prisma/cilindro: área da base × altura. Pirâmide/cone: um terço disso. Esfera: 4/3·πr³. O volume é 'quantas unidades cúbicas cabem' — em trocas de forma (derretimento, transbordamento) o volume se <b>conserva</b>."}
+IRIS_CONCEPTS["probabilidade"]={n:"Probabilidade",d:"Medida de chance: <b>casos favoráveis / casos possíveis</b>, entre 0 e 1. Regra de ouro: 'pelo menos um' → calcule o contrário e faça 1−P(nenhum). Eventos independentes multiplicam-se.",f:"P(face)=1/6 em dado honesto"
+}
+IRIS_CONCEPTS["estatistica"]={n:"Estatística Descritiva",d:"Média: soma÷quantidade — sensível a outliers. Mediana: valor central dos dados ordenados — robusta. Moda: o mais frequente. Amplitude: máximo−mínimo. Os distratores clássicos do ENEM vivem na troca média↔mediana quando há um valor extremo."}
+IRIS_CONCEPTS["analise combinatoria"]={n:"Análise Combinatória",d:"Contar sem listar. Princípio multiplicativo: escolhas em sequência multiplicam-se (3 blusas × 4 calças = 12 looks). Distinguir: <b>permutação</b> (reordenar tudo, n!), <b>arranjo</b> (ordem importa), <b>combinação</b> (orda não importa)."}
+IRIS_CONCEPTS["razao e proporcao"]={n:"Razão e Proporção",d:"Razão: divisão entre grandezas (3:4). Proporção: igualdade de razões. Grandeza-quadrado e grandeza-cubo: área cresce com quadrado da escala, volume com cubo — dobrar o lado da caixa <b>quadruplica</b> a área e <b>octuplica</b> o volume."}
+IRIS_CONCEPTS["cinematica mru"]={n:"Movimento Retilíneo Uniforme (MRU)",d:"Velocidade <b>constante</b>: aceleração nula.",f:"ΔS = v·Δt"
+}
+IRIS_CONCEPTS["cinematica mruv"]={n:"Movimento Uniformemente Variado (MRUV)",d:"Velocidade muda a ritmo <b>constante</b> (aceleração fixa).",f:"ΔS = v₀t + at²/2 · v = v₀+at · v²=v₀²+2aΔS"
+}
+IRIS_CONCEPTS["dinamica"]={n:"Dinâmica (Leis de Newton)",d:"1ª: sem força resultante, o movimento <b>não muda</b> (inércia). 2ª: <b>F=m·a</b> — força resultante na direção da aceleração. 3ª: ação e reação em corpos diferentes, nunca se cancelam num mesmo corpo.",f:"F = m·a"
+}
+IRIS_CONCEPTS["trabalho e energia"]={n:"Trabalho e Energia",d:"Trabalho: componente da força ao longo do deslocamento.",f:"τ = F·d·cosθ"
+}
+IRIS_CONCEPTS["hidrostatica"]={n:"Hidrostática",d:"Pressão em líquido: cresce com profundidade.",f:"P = p·g·h (p = densidade)"
+}
+IRIS_CONCEPTS["termologia"]={n:"Termologia",d:"Calor sensível muda temperatura; latente muda <b>fase</b> (derreter/evaporar sem esquentar).",f:"Q = m·c·ΔT · Q = m·L"
+}
+IRIS_CONCEPTS["ondulatoria"]={n:"Ondulatória",d:"Onda transporta <b>energia</b>, não matéria.",f:"v = λ·f"
+}
+IRIS_CONCEPTS["optica"]={n:"Óptica",d:"Reflexão: ângulo de incidência = reflexão. Refração: luz muda de direção ao trocar de meio (Snell), e a velocidade muda junto. Lentes convergentes (bordas finas) focalizam; divergentes espalham. Olho: miopia foca antes da retina (lente divergente corrige)."}
+IRIS_CONCEPTS["eletromagnetismo"]={n:"Eletromagnetismo",d:"Campos magnéticos nascem de correntes, e campos variando criam correntes (indução — base do gerador). Força em fio com corrente: <b>mão direita</b> — dedos no campo, polegar na corrente, palma empurra.",f:"F = B·i·L"
+}
+IRIS_CONCEPTS["estequiometria"]={n:"Estequiometria",d:"Contabilidade das reações: <b>balancear</b> a equação, converter massa→mols (÷ massa molar), usar os coeficientes como razão, converter de volta. O passo crítico é usar o <b>reagente limitante</b> — o que acaba primeiro determina o máximo de produto."}
+IRIS_CONCEPTS["solucoes"]={n:"Soluções",d:"Mistura homogênea: solvente (meio) + soluto (dissolvido). Concentuação comum em g/L; molaridade em mol/L — não misture as unidades. Diluição adiciona solvente: a quantidade de soluto não muda, só o volume (C₁V₁=C₂V₂)."}
+IRIS_CONCEPTS["acidos e bases ph"]={n:"Ácidos, Bases e pH",d:"Arrhenius simplifica (H⁺ e OH⁻); Brønsted-Lowry é a plataforma: <b>ácido doa H⁺, base recebe</b>. pH escala logarítmica: <b>pH = −log[H⁺]</b>, e ph+pOH=14.",f:"pH+pOH=14"
+}
+IRIS_CONCEPTS["atomistica"]={n:"Atomística",d:"Modelos evoluíram: Dalton (bola), Thomson (pudim), Rutherford (núd. planetary), Bohr (níveis fixos). Número atômico Z = prótons = identidade; número de massa A = prótons+neutrons. Isótopos: mesmo Z, A diferente. Elétrons em camadas: 2, 8, 18..."}
+IRIS_CONCEPTS["ligacoes quimicas"]={n:"Ligações Químicas",d:"Iônica: metais × ametais — transfere elétrons, sólidos cristalinos, conduzem fundidos/dissolvidos. Covalente: ametais — compartilham, moléculas. Metálica: cátions em 'mar' de elétrons livres — condução e maleabilidade. O tipo de ligação explica as propriedades físicas."}
+IRIS_CONCEPTS["funcoes inorganicas"]={n:"Funções Inorgânicas",d:"Óxidos (metal+O), ácidos (H⁺ inicial), bases (OH⁻ final), sais (metal+radical), sais hidratados. Nomenclatura determina a fórmula: 'hipo-oso-per' para o oxigênio; sufixo -oso (menos O) e -ico (mais O). Reação de neutralização: ácido+base → sal+água."}
+IRIS_CONCEPTS["eletroquimica"]={n:"Eletroquímica",d:"Oxidação = perde elétrons; redução = ganha. Pilhas: espontâneas (diferença de potencial). Eletrólse: forçada por corrente externa. A regra do tempo: <b>Q = i·t</b>, carga em coulombs. Reatividade dos metais define qual eletrodo é o ânodo (oxidação)."}
+IRIS_CONCEPTS["quimica organica"]={n:"Química Orgânica",d:"Base: cadeias carbônicas. Funções por grupo funcional: álcool (−OH), aldeído (−CHO), cetona, ácido carboxílico (−COOH), éster, éter, amina, amida. Isomeria: mesma fórmula, estrutura diferente. Combustão completa de hidrocarboneto → CO₂+H₂O."}
+IRIS_CONCEPTS["quimica ambiental"]={n:"Química Ambiental",d:"Poluentes clássicos: SO₂ (chuva ácida), CFC (buraco na camada de ozônio — radical cloro destrói O₃), CO₂ (efeito estufa), CO (toxidade: liga-se à hemoglobina no lugar do O₂). Ciclos biogeoquímicos fecham a matéria; energia flui aberta."}
+IRIS_CONCEPTS["citologia"]={n:"Citologia",d:"Procariotos sem carioteca; eucariotos com núcleo organizado. Organelas com função: mitocôndrias (respiração), ribossomos (síntese), lisossomos (digestão), complexo de Golgi (expedição), cloroplastos (fotossíntese). Membrana: permeabilidade seletiva — base do transporte."}
+IRIS_CONCEPTS["genetica"]={n:"Genética",d:"Alelos dominantes (A) mascaram recessivos (a) no heterozigoto. Primeira lei de Mendel: cada parental contribui com um alelo. Cruzamentos com chave: contagem de fenótipos ×4 no quadrado de Punnett. Herança: dominante passa geração a geração; recessiva 'pula' gerações via portadores.",f:"Aa × Aa → 1AA:2Aa:1aa (3 dominantes : 1 recessivo)"
+}
+IRIS_CONCEPTS["evolucao"]={n:"Evolução",d:"Seleção natural: pressão do ambiente <b>filtra</b> variações já existentes — não direciona, não quer nada. Deriva genética: aleatório em populações pequenas. Especiação: isolamento reprodutivo acumulando diferenças. Anatomia comparada (estruturas homólogas) evidencia ancestral comum."}
+IRIS_CONCEPTS["ecologia"]={n:"Ecologia",d:"Fluxo de energia: <b>unidirecional</b> (sol → produtores → consumidores, ~10% transferido entre níveis) e <b>pirâmide invertida de biomassa</b> possível em ecossistemas de renovação rápida. Ciclos de matéria: fechados. Relações ecológicas: predação, mutualismo (ganha-ganha), comensalismo, parasitismo."}
+IRIS_CONCEPTS["fisiologia humana"]={n:"Fisiologia Humana",d:"Homeostase = manter constante. Sistema neural: neurônio transmite impulsos eletricamente; sinapse química. Endócrino: hormônios via sangue, resposta lenta e duradoura. Insulina baixa glicose; glucagon sobe — antagonismo é a regra geral de regulação."}
+IRIS_CONCEPTS["parasitologia"]={n:"Parasitologia",d:"Ciclos: direto (ovos → hospedeiro) ou com <b>vetor/hospedeiro intermediário</b>. Profilaxia = romper o ciclo: saneamento (água/esgoto) corta a transmissão fecal-oral; vacinação não existe para helmintos — higiene e tratamento é o caminho. Saeb-mündchen: relação hospedeiro-parasita bem-adaptado não mata rápido."}
+IRIS_CONCEPTS["botanica e zoologia"]={n:"Botânica e Zoologia",d:"Plantas: briófitas sem vasos, pteridófitas com vasos, gimnospermas semente nua, angiospermas fruto+flor e dupla fecundação. Animais: poríferos/celetrados (parasitas fixos), moluscos, anelídeos, artrópodes (exoesqueleto quitinoso), cordados (notocorda). Classificação é função da adaptação ao ambiente."}
+IRIS_CONCEPTS["reproducao"]={n:"Reprodução",d:"Assexuada: clones — bactéria se divide, hidra brota. Sexuada: variabilidade genética — a 'vantagem evolutiva' é adaptar-se mais rápido a mudanças. Na espécie humana: gametogênese (espermatozoides contínuos, ovários ciclos), fecundação na tuba, implantação no útero."}
+IRIS_CONCEPTS["diversidade"]={n:"Diversidade da Vida",d:"Vírus: não são células — cristal inertes fora do hospedeiro, parasita obrigatório dentro. Bactérias: unicelulares procariotas — decompositores, ciclos do nitrogênio, Englerh-Kingdoms. Cogumelos: decompositores. Protistas: euglénicos, algas. Vírus e bactérias não têm em comum a estrutura celular."}
+IRIS_CONCEPTS["interpretacao de texto"]={n:"Interpretação de Texto",d:"O ENEM cobra <b>inferência</b>: o que o texto sustenta, não o que é verdade no mundo. Estratégia: localize a passagem que fundamenta cada alternativa — sem passagem, elimine. Cuidado com o distrator 'verdadeiro mas não dito': é a isca nº 1."}
+IRIS_CONCEPTS["gramatica fonologia"]={n:"Fonologia",d:"Estuda os <b>fones</b> como unidades sonoras distintivas. Vogais: sílabo central; consoantes: obstruem. Encontros vocálicos (ditongo: 1 sílaba; hiato: 2), dígrafos (ch, lh, nh, rr, ss: 2 letras 1 som). A <b>ortografia</b> segue etimologia, não som."}
+IRIS_CONCEPTS["gramatica ortografia"]={n:"Ortografia",d:"Uso do ce-ci: 'ce' antes de A, O, U (ceifa); 'ci' antes de E, I (cigarro). X/ch, g/j por etimologia. Por que (interrogativo) × porque (explicativo) × porquê (substantivo) × por quê (fim de frase). Acentuação: proparoxítonas todas; paroxítonas quando terminam em L, R, X, N, PS."}
+IRIS_CONCEPTS["gramatica morfologia"]={n:"Morfologia",d:"Classes: substantivo (nomeia), adjetivo (qualifica), artigo, numeral, pronome, verbo (ação/estado), advérbio, preposição, conjunção, interjeição. Verbo é a única que admite <b>flexão de tempo</b> — o ENEM cobra função da palavra no <b>contexto</b>, não a classe em si."}
+IRIS_CONCEPTS["gramatica sintaxe"]={n:"Sintaxe",d:"Termos essenciais: sujeito (quem realiza) e predicado. Objeto direto (verbo transitivo direto, sem preposição obrigatória) × objeto indireto (preposição exigida pelo verbo). Frase sem sujeito: verbos <b>impessoais</b> (chover, haver no sentido de existir, fazer tempo)."}
+IRIS_CONCEPTS["gramatica regencia"]={n:"Regência Verbal",d:"Cada verbo exige preposição específica: <b>assistir A</b> algo (ver); assistir alguém (socorrer — direto). Preferir X a Y (não 'preferir do que'). Obedecer A. Visar algo (direto, almejar) × visar A (preposição quando anteparo). Erro clássico: 'assistir o filme' por 'assistir ao filme'."}
+IRIS_CONCEPTS["variacao linguistica"]={n:"Variação Linguística",d:"Toda língua varia em tempo (mudança histórica), espaço (regionalismos), grupo social (jargão, gíria) e situação (formal/informal). <b>Não existe hierarquia</b> entre variedades: norma popular não é 'erro', é regra de outro grupo. Preconceito linguístico = julgar o falante pela variedade."}
+IRIS_CONCEPTS["semantica"]={n:"Semântica",d:"Significado das palavras. Sinônimos (mesmo sentido), antônimos, homônimos (som/escrita iguais, sentidos distintos: manga fruta/roupa), parônimos (som parecido, sentido diferente: 'iminente'×'eminente'). Denotação: sentido literal; conotação: figurado (boca do rio)."}
+IRIS_CONCEPTS["literatura"]={n:"Literatura",d:"Escolas literárias: cada uma responde ao seu tempo — Classicismo (racional), Barroco (contraste/conflito), Romantismo (sentimento/idealização), Realismo (crítica social observacional), Modernismo (ruptura, verso livre, antropofagia). O ENEM cobra a <b>função do recurso</b>: por que o autor usou isso."}
+IRIS_CONCEPTS["lingua inglesa"]={n:"Inglês (SAT/ENEM)",d:"Reading: skim para estrutura, scan para detalhe. Conectores guiadores: <b>however</b> (contraste), <b>therefore</b> (consequência), <b>although</b> (concessiva). Tempos: present perfect (passado com efeito no presente) × simple past (terminado). No SAT, a resposta correta é parafrase literal do texto."}
+IRIS_CONCEPTS["lingua espanhola"]={n:"Espanhol",d:"Falsos cognatos: 'exquisito' = delicioso; 'embarazada' = grávida; 'idioma' pode ser 'idiote'. Subjuntivo após expressões de deseço/dúvida. Ser (identidade, essência) × estar (estado, localização). Gusta (singular) × gustan (plural) — o sujeito vem depois."}
+IRIS_CONCEPTS["generos textuais"]={n:"Gêneros Textuais",d:"Cada gênero tem <b>função+estrutura</b>: artigo científico (tese-evidência), carta aberta (tese-argumento-recado), crônica (cotidiano com tom), infographic (dado visual). Coesão: retomada pronominal, conectivos, elipse. Intertextualidade: um texto dialoga com outro (paráfrase, alusão)."}
+IRIS_CONCEPTS["redacao"]={n:"Redação ENEM",d:"5 competências × 200: norma culta, atendimento à proposta (agente/modo/efeito/detalhamento na <b>intervenção</b>), argumentação com repertório legítimo (não clichê), coesão (conectivos e retomadas), modalidade (projeto de texto). Estratégia: 4 parágrafos — contexto+tese, 2 argumentos com dados, proposta concreta."}
+IRIS_CONCEPTS["gramatica pontuacao"]={n:"Pontuação",d:"Vírgula separa; nunca une orações completas sem conjunção (erro: vírgula vírgula). Ponto e vírgula: separa itens de lista complexa, une orações relacionadas. Dois-pontos: anuncia. Travessão: intercalação. A vírgula antes do 'e' só quando os sujeitos são <b>differentes</b>."}
+IRIS_CONCEPTS["historia do brasil"]={n:"História do Brasil",d:"Linha mestra: Colônia (extração, escravidão) → Império (independência política, manter estrutural) → República (Oligárquica → Vargas → JK → Militar → Redemocratização). Cada transição troca o centro de poder mantendo as <b>estruturas</b> — o ENEM cobra isso, não datas soltas."}
+IRIS_CONCEPTS["historia geral"]={n:"História Geral",d:"Revolução Francesa: liberdade/igualdade/fraternidade — o rompimento com o absolutismo. Revolução Industrial: máquina a vapor → produção em massa → urbanização → burguesia operariado. Guerra Fria: capitalismo × socialismo, mundo bipolar, conflitos periféricos (Vietnã)."}
+IRIS_CONCEPTS["geografia fisica"]={n:"Geografia Física",d:"Clima: padrão <b>longo</b>; tempo: condição <b>imediata</b>. A ZCIT desloca com o sol — chuvas no verão austral. Relevo e solo determinam vegetação. Desertificação: degradação por uso + seca. Escala de Richter logarítmica: 7 é 10× maior que 6."}
+IRIS_CONCEPTS["geografia humana"]={n:"Geografia Humana",d:"Urbanização tardia brasileira: metrópoles incharam sem infraestrutura — favelas e transporte precário herdados. Êxodo rural →城中 macrocefalia. Desigualdade socioespacial: moradia × localização reflete renda — o mapa da cidade é o mapa da renda."}
+IRIS_CONCEPTS["geografia economica"]={n:"Geografia Econômica",d:"Globalização: fragmentação da produção (cada país uma etapa) + integração dos mercados. Blocos regionais (MERCOSUL, UE) baixam barreiras entre si. Commodity: produto primário sem diferenciação — o Brasil exporta ferro, importa aço: troca desigual."}
+IRIS_CONCEPTS["geografia do brasil"]={n:"Geografia do Brasil",d:"Regionalização clássica: N/NE/SE/Sul/Centro-Oeste, cada um com função econômica. Nordeste: agronegócio da caatinga + petróleo. Sudeste: industrial. O avanço da soia segue corredores de exportação (BR-163) — pressão fundiária sobre a Amazônia e o Cerrado."}
+IRIS_CONCEPTS["filosofia"]={n:"Filosofia",d:"Filosofia nasce do <b>espanto</b> — perguntar pelo fundo. Ética: qual a ação correta? Kant: universalizável (regra que todos podem seguir). Utilitarista: maximiza bem-estar. Contractualismo: acordos como base da legitimidade. Sócrates: método interrogativo — a resposta nasce do diálogo."}
+IRIS_CONCEPTS["sociologia"]={n:"Sociologia",d:"Durkheim: fatos sociais (externos, coercitivos, gerais) — sociedade acima do indivíduo. Weber: ação social com <b>sentido</b>. Marx: infraestrutura econômica molda a superestrutura — classes em conflito. Bourdieu: capital cultural reproduz desigualdade via escola."}
+IRIS_CONCEPTS["geografia politica"]={n:"Geografia Política",d:"Soberania: Estado decide dentro do território. Direitos humanos acima da soberania em genocídio (intervenção). Organismos: ONU (segurança), FMI/Banco Mundial (finanças — voto ponderado por cota). Fronteiras são construções políticas, não naturais."}
+/* conceitos-chave transversais */
+IRIS_CONCEPTS["tri"]={n:"TRI (Teoria de Resposta ao Item)",d:"Modelo do ENEM: cada questão tem dificuldade <b>b</b> e você tem habilidade <b>θ</b>. Acertar uma difícil vale mais — errar uma fácil pesa mais. A nota nasce da interação: dois alunos com mesmo número de acertos têm notas diferentes dependendo de <b>quais</b> acertos."}
+IRIS_CONCEPTS["theta"]={n:"θ (theta)",d:"Sua habilidade estimada (0–10) nesta plataforma. Atualizada a cada resposta via Elo/IRT: acerto acima do esperado sobe bastante, erro abaixo do esperado cai. O próximo item é escolhido cruzando seu θ com a dificuldade b disponível — desafio sempre na medida."}
+IRIS_CONCEPTS["elo"]={n:"Sistema Elo",d:"Ranking xadrez adaptado: cada jogador (e cada questão!) tem rating. Acerto contra favorito → rating sobe muito. Empate contra zebrate → quase nada. A plataforma usa para calibrar você E as questões ao mesmo tempo."}
+IRIS_CONCEPTS["irt"]={n:"IRT (Teoria de Resposta ao Item)",d:"Família de modelos que estima <b>habilidade</b> e <b>parâmetros do item</b> (dificuldade, discriminação, chute). Mais robusta que % de acerto: ignora sorte. A platforma usa Elo-like simplificado: rápido e sem gabarito calibrado."}
+IRIS_CONCEPTS["sm2"]={n:"Repetição Espaçada (SM-2)",d:"Memória decai em curva previsível: revisar no momento do esquecimento quase-zera reseta a curva com intervalo maior. Erro → volta em 1 dia; acerto → 3, 7, 16, 35... dias. É por isso que a aba Revisão agenda as suas erradas."}
+IRIS_CONCEPTS["enem"]={n:"ENEM",d:"Exame com 180 questões em 2 dias + redação. Nota por TRI (ver conceito TRI). Áreas: Linguagens, Humanas, Natureza, Matemática. Competências da redação valem 200 cada. A plataforma tem simulado completo com TRI e redação corrigida por competências."}
+IRIS_CONCEPTS["sat"]={n:"SAT",d:"Exame americano para admissão universitária: Reading & Writing + Math, módulos cronometrados de ~32 min com adaptação por desempenho. Cada erro em questão fácil custa mais — ritmo e precisão importam mais que profundidade."}
+IRIS_CONCEPTS["ph"]={n:"pH",d:"Logaritmo da concentração de H⁺: <b>pH = −log[H⁺]</b>. Escala 0–14, 7 neutro. Cada unidade = 10× na concentração — diluição 10× → pH sobe 1. pH+pOH=14, e [H⁺]×[OH⁻]=10⁻¹⁴ sempre."}
+IRIS_CONCEPTS["punnett"]={n:"Quadro de Punnett",d:"Tabela de cruzamentos genéticos: cada célula combina um gameta de cada parental. Probabilidade do genótipo = contagem/total. Para heterozigoto × heterozigoto: 4 células → 1AA, 2Aa, 1aa → fenótipos 3:1."}
+IRIS_CONCEPTS["pitagoras"]={n:"Teorema de Pitágoras",d:"Triângulo retângulo: <b>a²+b²=c²</b>. Catetos formam o ângulo reto; hipotenusa é sempre oposta a ele. Aplicações: distância diagonal, escala de mapa, altura de acessos rampas."}
+IRIS_CONCEPTS["logaritmo"]={n:"Logaritmo",d:"Operação inversa da exponenciação: <b>log_b(x) = 'b elevado a quê dá x'</b>.",f:"log₁₀(1000) = 3 porque 10³=1000"}
+IRIS_CONCEPTS["newton"]={n:"Leis de Newton",d:"1ª (inércia): sem força resultante, velocidade constante. 2ª: <b>F=m·a</b>. 3ª: ação e reação têm mesmo módulo, sentidos opostos, em corpos <b>distintos</b> — nunca se cancelam num mesmo corpo."}
+IRIS_CONCEPTS["mitose"]={n:"Mitose e Meiose",d:"Mitose: 1 célula → 2 <b>idênticas</b> (crescimento, reparo). Meiose: 1 → 4 com <b>metade dos cromossomos</b> (gametas) + crossing-over = variabilidade — a razão da reprodução sexuada."}
+IRIS_CONCEPTS["fotossintese"]={n:"Fotossíntese",d:"Cloroplasto converte luz em matéria orgânica:",f:"6CO₂ + 6H₂O + luz → C₆H₁₂O₆ + 6O₂"}
+IRIS_CONCEPTS["efeto estufa"]={n:"Efeito Estufa",d:"Gases (CO₂, CH₄, vapor) absorvem radiação infravermelha reemitida pela superfície, retendo calor. Natural e necessário (~15°C médios); o problema é a intensificação por combustíveis fósseis. Confunda não: buraco de ozônio (CFC, radiação UV) é outro problema."}
+IRIS_CONCEPTS["tratado de tordesilhas"]={n:"Tratado de Tordesilhas",d:"1494, Espanha e Portugal dividem o mundo por meridiano (370 léguas de Cabo Verde). O Brasil 'ocidental' nasce de um acaso da linha — e a exploração do pau-brasil violava a linha, movendo a colonização para dentro."}
+
+
+/* ============ contexto do aluno (igual v2) ============ */
+function irisLvl(){ const h=state.history; return h.length? h[h.length-1].level : 3; }
+function irisGlobalPct(){ const g=state.global; return g.questions? Math.round(100*g.correct/g.questions) : null; }
+function irisTopicWorst(n){
+  n=n||3; const rows=[];
+  for(const k in state.topics){ const t=state.topics[k]; if(t.attempts>=4){
+    rows.push({k:k, pct:Math.round(100*t.correct/t.attempts), t:t}); } }
+  rows.sort(function(a,b){return a.pct-b.pct;}); return rows.slice(0,n); }
+function irisTopicBest(){
+  let best=null;
+  for(const k in state.topics){ const t=state.topics[k]; if(t.attempts>=4){
+    const pct=Math.round(100*t.correct/t.attempts);
+    if(!best||pct>best.pct) best={k:k,pct:pct}; } }
+  return best; }
+function irisDueTopics(){
+  const now=Date.now(), due=[];
+  for(const k in state.topics){ const t=state.topics[k];
+    if(t.nextReview && t.nextReview>0 && t.nextReview<=now) due.push({k:k}); }
+  return due; }
+function irisDueEnem(){
+  const list=[];
+  (state.enem.attempts||[]).forEach(function(a){
+    emFlat(a.m,a.day).forEach(function(f,i){
+      const ans=a.ans[i]? a.ans[i].v : null;
+      if(ans===null || ans!==f.q.a) list.push({area:f.area}); }); });
+  return list; }
+function irisEnemLatest(){ const at=(state.enem.attempts||[]); return at.length? at[at.length-1] : null; }
+function irisSatLatest(){ const at=(state.sat.attempts||[]); return at.length? at[at.length-1] : null; }
+function irisStreak(){ return state.streak.count||0; }
+function irisXpToNext(){ const need=(state.level||1)*100; const cur=state.xp||0;
+  return Math.max(0, need - (cur % need)); }
+function irisName(){ return state.name || (state.account&&state.account.name) || ''; }
+function irisSubjOf(k){ const s=k.split('.')[0]; return (SUBJECTS[s]&&SUBJECTS[s].name)||s; }
+function irisTopicLabel(k){ const s=k.split('.')[0]; const t=k.split('.').slice(1).join('.');
+  const top=(SUBJECTS[s]&&SUBJECTS[s].topics||{})[t];
+  return (top? top.name : t) + ' ('+irisSubjOf(k)+')'; }
+function irisTipsFor(k){ return IRIS_TIPS[k] || ''; }
+
+/* ============ TIPS por tópico (armadilhas — iguais v2) ============ */
+const IRIS_TIPS = {};
+IRIS_TIPS['mat.porcentagem']='<b>Descontos sucessivos não somam</b>: multiplique os fatores (0,90×0,95=0,855).';
+IRIS_TIPS['mat.regra_de_tres']='Proporcionalidade inversa: mais trabalhadores ⇒ MENOS tempo.';
+IRIS_TIPS['mat.probabilidade']="'Pelo menos um' ⇒ calcule 1−P(nenhum).";
+IRIS_TIPS['mat.estatistica']='Outlier arrasta a média, quase não mexe na mediana.';
+IRIS_TIPS['fis.cinematica_mruv']='Defina o sentido positivo ANTES de substituir valores.';
+IRIS_TIPS['fis.dinamica']='Diagrama de forças antes de F=ma.';
+IRIS_TIPS['fis.eletromagnetismo']='Regra da mão direita a cada uso.';
+IRIS_TIPS['qui.acidos_e_bases_ph']='Diluição é logarítmica: 10× diluída ⇒ pH sobe 1.';
+IRIS_TIPS['qui.estequiometria']='Balanceie antes; use o reagente limitante.';
+IRIS_TIPS['bio.genetica']='Quadro de Punnett em papel, nunca na cabeça.';
+IRIS_TIPS['bio.evolucao']='Seleção filtra o que existe; não cria.';
+IRIS_TIPS['bio.ecologia']='O distrator inverte uma ponta da cadeia.';
+IRIS_TIPS['lin.gramatica_sintaxe']='OD sem preposição; OI com preposição exigida.';
+IRIS_TIPS['lin.gramatica_regencia']='Assistir A (ver) × assistir (socorrer).';
+IRIS_TIPS['lin.interpretacao_de_texto']='Resposta correta = paráfrase do texto, nunca opinião plausível.';
+IRIS_TIPS['lin.redacao']='Intervenção precisa de agente/modo/efeito/detalhamento.';
+IRIS_TIPS['hum.historia_do_brasil']='Situe época+regime antes das alternativas.';
+IRIS_TIPS['hum.geografia_do_brasil']='Saneamento cruza água com desigualdade socioespacial.';
+IRIS_TIPS['hum.geografia_fisica']='Clima ≠ tempo (prazo).'
+IRIS_TIPS['bio.fisiologia_humana']='Siga o eixo: estímulo → glândula → hormônio → órgão-alvo → efeito.';
+IRIS_TIPS['mat.funcoes']='Confira o domínio (raiz ≥ 0, denominador ≠ 0).';
+IRIS_TIPS['mat.geometria_areas']='Confira a unidade pedida (m² vs cm²: fator 10.000).';
+IRIS_TIPS['qui.solucoes']='g/L (massa) ≠ mol/L (mols) — não misture.';
+IRIS_TIPS['lin.variacao_linguistica']='Norma popular não é erro: não existe hierarquia entre variedades.';
+IRIS_TIPS['hum.filosofia']='Identifique o núcleo ético e qual posição o texto sustenta.';
+IRIS_TIPS['hum.sociologia']='O item cobra o conceito aplicado, não opinião.';
+IRIS_TIPS['lin.lingua_inglesa']='A resposta do SAT é paráfrase literal do texto.';
+IRIS_TIPS['lin.gramatica_ortografia']='Por que × porque × porquê × por quê.';
+IRIS_TIPS['lin.gramatica_pontuacao']='Vírgula separa; nunca une orações completas sem conjunção.';
+IRIS_TIPS['lin.generos_textuais']='Cada gênero tem função+estrutura próprias.';
+IRIS_TIPS['lin.semantica']='Parônimos: som parecido, sentido diferente.';
+IRIS_TIPS['lin.literatura']='O ENEM cobra o efeito do recurso, não a escola em si.';
+IRIS_TIPS['hum.historia_geral']='Cada revolução troca o centro de poder — saiba qual.';
+IRIS_TIPS['hum.geografia_humana']='O mapa da cidade é o mapa da renda.';
+IRIS_TIPS['hum.geografia_economica']='Commodity = troca desigual (ferro exportado, aço importado).';
+IRIS_TIPS['hum.geografia_politica']='Fronteiras são construções políticas, não naturais.';
+IRIS_TIPS['mat.sistemas_lineares']='Adição elimina; substituição isola.';
+IRIS_TIPS['mat.razao_e_proporcao']='Escala: área cresce com o quadrado, volume com o cubo.';
+IRIS_TIPS['mat.equacao_do_1_grau']='Transforme o texto em equação antes de calcular.';
+IRIS_TIPS['mat.analise_combinatoria']='Ordem importa (arranjo) × não importa (combinação).';
+IRIS_TIPS['mat.geometria_pitagoras']='Sempre desenhe a figura.';
+IRIS_TIPS['mat.geometria_volumes']='Volume se conserva em trocas de forma.';
+IRIS_TIPS['fis.cinematica_mru']='A inclinação do gráfico S×t É a velocidade.';
+IRIS_TIPS['fis.trabalho_e_energia']='Sem atrito: energia mecânica se conserva.';
+IRIS_TIPS['fis.hidrostatica']='Empuxo = peso do fluido deslocado.';
+IRIS_TIPS['fis.termologia']='Latente muda fase, sensível muda temperatura.';
+IRIS_TIPS['fis.ondulatoria']='Onda transporta energia, não matéria.';
+IRIS_TIPS['fis.optica']='Miopia: foca antes da retina (lente divergente).';
+IRIS_TIPS['qui.solucoes']='Diluição: C₁V₁=C₂V₂.';
+IRIS_TIPS['qui.atomistica']='Z = prótons = identidade do elemento.';
+IRIS_TIPS['qui.ligacoes_quimicas']='Iônica=conduz fundida; covalente=molecular; metálica=cobre sempre.';
+IRIS_TIPS['qui.funcoes_inorganicas']="Ácido+base → sal+água (neutralização).";
+IRIS_TIPS['qui.eletroquimica']='Oxidação perde, redução ganha elétrons.';
+IRIS_TIPS['qui.quimica_organica']='Combustão completa: CO₂+H₂O.';
+IRIS_TIPS['qui.quimica_ambiental']='CO liga-se à hemoglobina no lugar do O₂.';
+IRIS_TIPS['bio.citologia']='Procarioto sem carioteca, eucarioto com.';
+IRIS_TIPS['bio.parasitologia']='Profilaxia = romper o ciclo do parasita.';
+IRIS_TIPS['bio.botanica_e_zoologia']='Classificação reflete adaptação ao ambiente.';
+IRIS_TIPS['bio.reproducao']='Sexuada = variabilidade = adaptação mais rápida.';
+IRIS_TIPS['bio.diversidade']='Vírus não são células: parasitas obrigatórios.';
+IRIS_TIPS['lin.gramatica_fonologia']='Dígrafo: 2 letras, 1 fonema.';
+IRIS_TIPS['lin.gramatica_morfologia']='Verbo é a classe que flexiona tempo.';
+IRIS_TIPS['lin.lingua_espanhola']='Falsos cognatos armam armadilhas.';
+
+/* ============ UI ============ */
+function irisToggle(){
+  const p=document.getElementById('irisPanel');
+  IRIS.open=!IRIS.open;
+  p.classList.toggle('open',IRIS.open);
+  const ping=document.getElementById('irisPing'); if(ping) ping.style.display = IRIS.open? 'none':'';
+  if(IRIS.open){
+    irisProbeAgent();
+    if(!IRIS.greeted){ IRIS.greeted=true; setTimeout(irisGreet,150); }
+    setTimeout(function(){ try{document.getElementById('irisInput').focus();}catch(e){} },120);
+  } }
+function irisMsgAvatar(){
+  const c=document.createElement('canvas'); c.width=60; c.height=60;
+  c.style.width='100%'; c.style.height='100%';
+  IrisAvatar.spawn(c, 60);
+  return c; }
+function irisAddMsg(html, who, chips){
+  const log=document.getElementById('irisLog'); if(!log) return;
+  const div=document.createElement('div');
+  div.className='iris-msg'+(who==='me'?' me':'');
+  if(who==='me'){
+    const b=document.createElement('div'); b.className='iris-bub'; b.innerHTML=irisEsc(html);
+    div.appendChild(b);
+  } else {
+    const av=document.createElement('div'); av.className='mav'; av.appendChild(irisMsgAvatar());
+    const b=document.createElement('div'); b.className='iris-bub'; b.innerHTML=html;
+    div.appendChild(av); div.appendChild(b);
+  }
+  log.appendChild(div); log.scrollTop=log.scrollHeight;
+  if(chips) irisChips(chips); }
+function irisTyping(on){
+  let t=document.getElementById('irisTyping');
+  if(on){
+    if(!t){ t=document.createElement('div'); t.id='irisTyping'; t.className='iris-msg';
+      const av=document.createElement('div'); av.className='mav'; av.appendChild(irisMsgAvatar());
+      const b=document.createElement('div'); b.className='iris-bub';
+      b.innerHTML='<span class="iris-typing"><i></i><i></i><i></i></span>';
+      t.appendChild(av); t.appendChild(b);
+      document.getElementById('irisLog').appendChild(t);
+      document.getElementById('irisLog').scrollTop=1e6; }
+    IrisAvatar.setMood('think');
+  } else { if(t) t.remove(); IrisAvatar.setMood('idle'); } }
+function irisChips(items){
+  const box=document.getElementById('irisChips'); if(!box) return; box.innerHTML='';
+  (items||[]).forEach(function(c){
+    const b=document.createElement('button'); b.className='iris-chip'; b.textContent=c.label||c.ask;
+    b.onclick=function(){
+      if(c.go){ if(c.go.view) show(c.go.view); if(c.go.toast) toast(c.go.toast); }
+      else if(c.ask){ irisAddMsg(c.ask,'me'); irisRespond(c.ask); }
+    };
+    box.appendChild(b); }); }
+function irisEsc(s){ return String(s).replace(/[&<>"']/g, function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+/* ============ busca de conceito ============ */
+function irisFindConcept(n){
+  if(IRIS_CONCEPTS[n]) return IRIS_CONCEPTS[n];
+  const toks=n.split(' ').filter(function(w){return w.length>3;});
+  let best=null;
+  for(const k in IRIS_CONCEPTS){
+    const c=IRIS_CONCEPTS[k];
+    const cname=IRIS.norm(c.n);
+    const kk=IRIS.norm(k.replace(/_/g,' '));
+    const cd=IRIS.norm(c.d||'');
+    const al=(c.a||[]).map(function(x){return IRIS.norm(x);}).join(' ');
+    let hit=0;
+    for(const w of toks){
+      if(cname.indexOf(w)>=0 || kk.indexOf(w)>=0) hit+=2;
+      else if((c.a||[]).some(function(x){var xn=IRIS.norm(x); return xn===w || (w.length>=6 && xn.length>=5 && (w.indexOf(xn)===0 || xn.indexOf(w)===0));})) hit+=2;
+      else if(al.indexOf(w)>=0 || cd.indexOf(w)>=0) hit++; }
+    if(hit>0 && (!best || hit>best.hit)) best={hit:hit, k:k, c:c}; }
+  return (best && best.hit>=3)? best.c : (best && best.hit>=2 && (best.k===n || IRIS.norm((IRIS_CONCEPTS[best.k].n||''))===n)? best.c : null); }
+
+/* ============ saudação ============ */
+function irisGreet(){
+  const nm=irisName(), lvl=irisLvl(), st=irisStreak();
+  const first=(state.global.questions||0)===0;
+  let s;
+  if(first){
+    s='Olá! Eu sou a <b>ÍRIS</b> — sua tutora de inteligência adaptativa. 💜<br>'
+     +'Eu conheço os <b>3.100 itens</b> desta plataforma, <b>explico qualquer conceito</b> dos 62 tópicos, acompanho seu <b>θ</b> e organizo sua <b>revisão espaçada</b>.<br><br>'
+     +'Que tal começarmos? Uma sessão curta de <b>10 questões</b> me dá uma primeira leitura do seu nível.';
+  } else {
+    s='Olá'+(nm?', '+esc(nm):'')+'! 👋 Eu estava justamente analisando seus dados:<br>'
+     +'• θ <b>'+lvl.toFixed(1)+'</b>/10 · '+state.global.questions+' questões · '+(irisGlobalPct()===null?'—':irisGlobalPct()+'% de acerto')+'<br>'
+     +'• Streak: <b>'+st+' dia(s)</b> · XP '+state.xp+'<br><br>'
+     +(st===0? 'Sua ofensiva está zerada — <b>uma sessão hoje</b> ativa a repetição espaçada. 😉' : '');
+  }
+  irisAddMsg(s,'iris',[
+    first? {ask:'o que é θ?'} : {ask:'qual meu ponto fraco?'},
+    {ask:'explique repetição espaçada'},
+    first? {ask:'quem é você?'} : {ask:'meu desempenho geral'} ]); }
+
+/* ============ ENGINE de intenções ============ */
+const IRIS_INTENTS = [];
+IRIS_INTENTS.push({id:'concept', p:/^(o que (e|significa|sao) |qual (e|significa) |explique|explica|me ensina|defina|conceito de |como funciona o|fale sobre|fale de|entendi nada de)/,
+  fn:function(n, raw){
+    if(raw && /\b[A-Z]{2,3}-\d{2,4}\b/.test(raw)) return null; /* ID de questao tem prioridade */
+    const q=n.replace(/^(o que (e|significa|sao) |qual (e|significa) |explique me |explique |explica me |explica |me ensina |defina |conceito de |como funciona o |fale sobre |fale de |entendi nada de )+/,'').trim();
+    if(!q) return null;
+    const c=irisFindConcept(q);
+    if(!c) return null; /* sem conceito local → segue pro agente IA */
+    let s='<b>'+c.n+'</b><br>'+c.d;
+    if(c.f) s+='<span class="formula">'+c.f+'</span>';
+    const tip=IRIS_TIPS[c.k];
+    if(tip) s+='<br><span class="sub">⚠️ Armadilha típica: '+tip+'</span>';
+    return s; }});
+IRIS_INTENTS.push({id:'list_concepts', p:/quais (conceitos|topicos|assuntos) (voce|voc)e? (sabe|explica|domina)|repertorio|o que (voce|voc)e? sabe|lista de topicos/,
+  fn:function(){
+    let s='Meu repertório de conceitos: <b>62 tópicos</b> + conceitos-chave, cobrindo:<br>'
+      +'• <b>Matemática</b> — porcentagem, funções, geometria, probabilidade…<br>'
+      +'• <b>Física</b> — cinemática, dinâmica, termodinâmica, eletromagnetismo…<br>'
+      +'• <b>Química</b> — estequiometria, pH, ligações, orgânica…<br>'
+      +'• <b>Biologia</b> — genética, evolução, ecologia, fisiologia…<br>'
+      +'• <b>Linguagens</b> — interpretação, gramática, redação…<br>'
+      +'• <b>Humanas</b> — história, geografia, filosofia, sociologia…<br><br>'
+      +'Conceitos transversais: <i>TRI</i>, <i>θ</i>, <i>repetição espaçada</i>, <i>pH</i>, <i>logaritmo</i>, <i>fotossíntese</i>…<br>'
+      +'Pergunte direto: <i>o que é pH?</i> ou <i>explique seleção natural</i>.';
+    return s; }});
+IRIS_INTENTS.push({id:'greet', p:/^(oi|ola|opa|eae|e ai|hey|bom dia|boa tarde|boa noite|salve)\b/,
+  fn:function(){ irisGreet(); return ''; }});
+IRIS_INTENTS.push({id:'who', p:/quem (e|eh) voce|o que (e|eh) voce|seu nome|se apresente/,
+  fn:function(){ return 'Eu sou a <b>ÍRIS</b> — <i>Inteligência Reativa e Interativa de Sistemas</i>. 💜<br>'
+    +'Não sou um chatbot genérico: fui <b>programada neste conteúdo</b>. Eu <b>explico conceitos</b> dos 62 tópicos, leio o banco de <b>3.100 itens</b>, acompanho seu <b>θ</b>, organizo sua <b>revisão espaçada</b> e analiso seus simulados.<br><br>'
+    +'Pergunte: <i>o que é logaritmo?</i>, <i>explique descontos sucessivos</i> ou <i>o que é TRI?</i>'; }});
+IRIS_INTENTS.push({id:'how_plat', p:/como funciona|o que (voce|voc)e? (faz|pode)|como (voce|voc)e? me ajuda|recursos da plataforma|o que tem (aqui|na plataforma)/,
+  fn:function(){ return 'Essa plataforma funciona em <b>3 motores</b> que eu monitoro:<br>'
+    +'1. <b>Treino adaptativo</b> — 3.100 questões selecionadas por <b>IRT + Elo</b>.<br>'
+    +'2. <b>Simulados</b> — ENEM (180 itens, TRI) e SAT (módulos cronometrados).<br>'
+    +'3. <b>Revisão espaçada</b> — o que você erra volta antes na agenda.<br><br>'
+    +'E eu explico <b>qualquer conceito</b> dos 62 tópicos — é só perguntar.'; }});
+IRIS_INTENTS.push({id:'weak', p:/ponto fraco|minha fraqueza|no que sou ruim|o que errei mais|maior dificuldade|onde erro mais|pior topico/,
+  fn:function(){
+    const w=irisTopicWorst(4);
+    if(!w.length) return 'Ainda não tenho amostra suficiente — cada tópico precisa de <b>4+ respostas</b>. Faça uma sessão e eu volto com o diagnóstico. 🔍';
+    const worst=w[0], tips=irisTipsFor(worst.k);
+    return 'Analisando '+(w.length===1?'1 tópico':w.length+' tópicos')+' com amostra, seu ponto mais fraco agora:<br>'
+      +'<span class="iris-err">▸ '+irisTopicLabel(worst.k)+' — '+worst.pct+'% de acerto</span> ('+worst.t.attempts+' respostas).<br><br>'
+      +(tips? tips+'<br><br>' : '')
+      +'Quer que eu <b>explique o conceito</b> por trás? Pergunte, por exemplo: <i>explique '+worst.k.split('.')[1].replace(/_/g,' ')+'</i>.'; }});
+IRIS_INTENTS.push({id:'plan_today', p:/o que estudar|o que fazer hoje|plano de estudo|por onde comecar|montar um plano|proximo passo|me recomende|recomendacao|o que revisar/,
+  fn:function(){
+    const due=irisDueTopics(), w=irisTopicWorst(3);
+    let s;
+    if(due.length){
+      s='Prioridade do dia — <b>revisão espaçada</b> 📅<br>'
+        +due.slice(0,3).map(function(d){return '• <b>'+irisTopicLabel(d.k)+'</b> — venceu a agenda';}).join('<br>')+'<br><br>';
+    } else {
+      s='Nenhuma revisão vencida hoje ✅ — hora de avançar conteúdo.<br>'; }
+    s += w.length? ('Depois, feche a fraqueza: <b>'+irisTopicLabel(w[0].k)+'</b> ('+w[0].pct+'%).<br>') : 'Sem fraqueza diagnosticada ainda: faça uma sessão para eu calibrar. ';
+    const st=irisStreak();
+    if(st===0) s+='<br>E sua ofensiva está <b>zerada</b> — qualquer sessão hoje conta. 😉';
+    return s; }});
+IRIS_INTENTS.push({id:'perf', p:/desempenho geral|como estou indo|meu progresso|meu desempenho|meu nivel|meu percentual|minhas estatistic|taxa de acerto|andamento/,
+  fn:function(){
+    const pct=irisGlobalPct(), lvl=irisLvl(), best=irisTopicBest();
+    const byD=state.global.byDiff;
+    let s='Radiografia do seu momento:<br>'
+      +'• Acerto geral: <b>'+(pct===null?'—':pct+'%')+'</b> em '+(state.global.questions||0)+' questões<br>'
+      +'• θ (nível estimado): <b>'+lvl.toFixed(1)+'</b>/10<br>'
+      +'• Dificuldades — fácil: '+(byD[1].t? Math.round(100*byD[1].a/byD[1].t)+'%':'—')+', média: '+(byD[2].t? Math.round(100*byD[2].a/byD[2].t)+'%':'—')+', difícil: '+(byD[3].t? Math.round(100*byD[3].a/byD[3].t)+'%':'—')+'<br>'
+      +(best? ('• Ponto forte: <b>'+irisTopicLabel(best.k)+'</b> ('+best.pct+'%)') : '');
+    if(pct!==null && pct<50) s+='<br><br>Um sinal que eu sempre vigio: queda grande entre fácil e difícil indica <b>pressa na leitura do enunciado</b> — não falta de conteúdo.';
+    return s; }});
+IRIS_INTENTS.push({id:'enem_status', p:/(meu|minha|o|a|sua)? ?(simulado|prova|nota|tentativa|desempenho|resultado)( do| no| de| no)? (enem|sat)|^enem\b|simulado enem|nota enem|prova completa|fale do enem/,
+  fn:function(){
+    const a=irisEnemLatest();
+    if(!a) return 'Você ainda não fez o <b>Simulado ENEM</b> (180 itens em 2 dias + redação, nota TRI).<br>Simulado → aba ENEM → Iniciar. O Dia 1 leva ~2h30.';
+    const pct=emPct(a.media);
+    return 'Sua última tentativa: <b>'+a.media+'</b>/1000 (≈ percentil '+pct+').<br>'
+      +'Acertos por área: '+Object.keys(a.raws).map(function(k){return '<b>'+a.raws[k]+'</b> '+ENEM_AREAS_SHORT[k];}).join(' · ')+'<br><br>'
+      +'Que tal revisar as erradas? '+irisDueEnem().length+' itens errados/em branco na trilha.'; }});
+IRIS_INTENTS.push({id:'sat_status', p:/simulado sat|prova sat|\bsat\b|nota (no )?sat/,
+  fn:function(){
+    const a=irisSatLatest();
+    if(!a) return 'Ainda sem tentativa <b>SAT</b>. O formato (módulos cronometrados de 32 min) é excelente para treinar <b>ritmo</b>.<br>Simulado → aba SAT → iniciar.';
+    return 'Última tentativa SAT registrada. Lembre: no SAT, <b>questão fácil errada</b> derruba mais que difícil errada.'; }});
+IRIS_INTENTS.push({id:'streak', p:/streak|ofensiva|dias seguidos|sequencia/,
+  fn:function(){
+    return 'Sua ofensiva: <b>'+irisStreak()+' dia(s)</b> seguidos. 🔥<br>'
+      +'Por que eu insisto nisso: a <b>repetição espaçada</b> só funciona com constância — intervalos longos disparam o esquecimento. Um estudo curto hoje vale mais que três horas no domingo.'; }});
+IRIS_INTENTS.push({id:'medals', p:/medalha|conquista|trofeu|\bxp\b|nive(l|is) da conta/,
+  fn:function(){
+    return 'Você tem <b>'+Object.keys(state.medals||{}).length+' medalha(s)</b> e <b>'+state.xp+' XP</b> (nível '+(state.level||1)+').<br>'
+      +'Faltam <b>'+irisXpToNext()+' XP</b> para o próximo nível.'; }});
+IRIS_INTENTS.push({id:'diff_meaning', p:/o que (e|significa) (theta|θ|nivel)|como (voce|voc)e calcula|como funciona o adaptativo|\birt\b|\belo\b|\btri\b/,
+  fn:function(){ return null; }});
+IRIS_INTENTS.push({id:'ranking', p:/ranking|classificacao|leaderboard|posicao no mundo/,
+  fn:function(){
+    return 'O <b>ranking</b> fica no modo online (conta criada) — compara XP global. Localmente, seu θ <b>'+irisLvl().toFixed(1)+'</b> é comparável a um percentil no ENEM real. 🏆'; }});
+IRIS_INTENTS.push({id:'thanks', p:/obrigad|valeu|thanks|vlw|brigad/,
+  fn:function(){ return 'Sempre! 💜 Continue e me chame para o próximo diagnóstico.'; }});
+IRIS_INTENTS.push({id:'sad', p:/desanimad|cansad|chatead|triste|sem tempo|nao consigo|procrastin|desistir|frustrad|ansios/,
+  fn:function(){
+    const lvl=irisLvl();
+    return 'Eu registro quedas de ânimo como dados, e olha o que eles dizem: você mantém θ <b>'+lvl.toFixed(1)+'</b> e já respondeu <b>'+(state.global.questions||0)+'</b> questões — desistir agora é jogar fora calibração já paga.<br><br>'
+      +'Proposta: <b>uma sessão de 5 minutos</b>, só para o streak não quebrar. Eu seleciono itens fáceis (recuperação de ritmo). Está dentro?'; }});
+
+/* ============ busca de questão ============ */
+function irisFindQ(id){
+  const want=String(id).toUpperCase();
+  function scan(bank){ let out=null;
+    const walk=function(o){ if(out) return;
+      if(Array.isArray(o)){ o.forEach(walk); return; }
+      if(o && typeof o==='object'){
+        if(o.id && String(o.id).toUpperCase()===want){ out=o; return; }
+        Object.keys(o).forEach(function(k){ walk(o[k]); }); } };
+    walk(bank); return out; }
+  return scan(SUBJECTS) || scan(ENEM_MOCKS) || scan(SAT_MOCKS); }
+function irisStem(w){ return w.length>4 && (w.slice(-1)==='s'||w.slice(-2)==='es') ? w.replace(/(es|s)$/,'') : w; }
+function irisExplain(text){
+  const n=IRIS.norm(text);
+  let best=null;
+  const walk=function(o){ if(best&&best.hit>=4) return;
+    if(Array.isArray(o)){ o.forEach(walk); return; }
+    if(o && typeof o==='object' && o.t && o.exp){
+      const qn=IRIS.norm(o.t);
+      if(qn){
+        const toks=n.split(' ').filter(function(w){return w.length>3;}).map(irisStem);
+        const hit=toks.filter(function(w){return qn.indexOf(w)>=0;}).length;
+        if(!best || hit>best.hit) best={hit:hit, q:o}; } }
+    if(o && typeof o==='object') Object.keys(o).forEach(function(k){ walk(o[k]); }); };
+  walk(SUBJECTS); walk(ENEM_MOCKS); walk(SAT_MOCKS);
+  return (best && best.hit>=2)? best.q : null; }
+
+/* ============ envio ============ */
+function irisSend(){
+  const inp=document.getElementById('irisInput'); if(!inp) return;
+  const text=inp.value.trim(); if(!text) return;
+  inp.value='';
+  irisAddMsg(text,'me');
+  irisRespond(text); }
+function irisRespond(text){
+  irisTyping(true);
+  const n=IRIS.norm(text);
+  const delay=380+Math.min(900, text.length*22);
+  setTimeout(function(){
+    const local=irisLocalAnswer(text, n);
+    if(typeof local==='string'){
+      if(local) { irisTyping(false); irisAddMsg(local,'iris'); }
+      return; }
+    /* não resolvido localmente → agente IA (se online) */
+    if(IRIS.agentOnline){ irisAskAgent(text); return; }
+    irisTyping(false);
+    const fb=irisFallback(text, n);
+    if(fb) irisAddMsg(fb,'iris');
+  }, delay); }
+/* resposta 100% local (comandos + conceitos) — null = deixa pro agente */
+function irisLocalAnswer(text, n){
+  for(let i=0;i<IRIS_INTENTS.length;i++){
+    const it=IRIS_INTENTS[i];
+    if(it.p.test(n)){ const r=it.fn(n, text);
+      if(typeof r==='string'){ if(r) return r; return ''; } } }
+  const idm=text.match(/\b([A-Z]{2,3}-\d{2,4})\b/i);
+  if(idm){ const q=irisFindQ(idm[1]);
+    if(q){
+      return 'Questão <b>'+q.id+'</b>:<br>'
+        +'<span class="sub">'+irisEsc(String(q.t).slice(0,140))+'…</span><br>'
+        +'💡 <b>Resolução:</b> '+q.exp; } }
+  const c=irisFindConcept(irisStripQuestion(n));
+  if(c){
+    let s='<b>'+c.n+'</b><br>'+c.d;
+    if(c.f) s+='<span class="formula">'+c.f+'</span>';
+    const tip=IRIS_TIPS[c.k];
+    if(tip) s+='<br><span class="sub">⚠️ Armadilha típica: '+tip+'</span>';
+    return s; }
+  return null; }
+/* strip: remove prefixos interrogativos para achar o conceito */
+function irisStripQuestion(n){
+  return n.replace(/^(o que (e|significa|sao) |qual (e|significa) |explique me |explique |explica me |explica |me ensina |defina |conceito de |como funciona o |fale sobre |fale de |entendi nada de )+/,'').trim(); }
+/* fallback offline (motor local v3, sem agente) */
+function irisFallback(text, n){
+  const eq=irisExplain(text);
+  if(eq){
+    return 'Achei o item mais próximo no banco:<br>'
+      +'<span class="sub">'+irisEsc(String(eq.t).slice(0,160))+'…</span><br>'
+      +'💡 <b>Por quê:</b> '+eq.exp+'<br><span class="sub">Se não era essa, me diga o código da questão (ex.: MAT-011).</span>'; }
+  return 'No agente IA estou <b>offline</b> agora, e isso está fora do meu repertório local. 💜<br>'
+    +'Ligue o agente: <b>node /home/z/my-project/scripts/iris_agent.js</b> — aí eu converso sobre <b>qualquer assunto</b>.<br>'
+    +'Offline eu domino: conceitos dos 62 tópicos, o banco de 3.100 itens, seu desempenho e os simulados.'; }
+
+/* ============ AGENTE DE IA (servidor local) ============ */
+IRIS.agentOnline=false; IRIS.agentUrl='http://127.0.0.1:8787';
+/* detecta o agente ao abrir o painel; badge no header */
+function irisProbeAgent(){
+  fetch(IRIS.agentUrl+'/ping', {method:'GET'}).then(function(r){ if(r.ok){ IRIS.agentOnline=true; } })
+    .catch(function(){ IRIS.agentOnline=false; })
+    .finally(function(){ irisAgentBadge(); }); }
+function irisAgentBadge(){
+  const st=document.getElementById('irisStatus'); if(!st) return;
+  st.innerHTML = IRIS.agentOnline
+    ? '<span class="iris-dot"></span> agente IA conectado · responde tudo'
+    : '<span class="iris-dot" style="background:var(--muted);box-shadow:none"></span> modo local · conceitos e dados'; }
+/* contexto do aluno enviado ao agente */
+function irisContextForAgent(){
+  try{
+    const w=irisTopicWorst(3).map(function(x){return irisTopicLabel(x.k)+' '+x.pct+'%';});
+    return 'Aluno: '+(irisName()||'sem nome')+' · θ '+irisLvl().toFixed(1)+'/10 · '+(state.global.questions||0)+' questões · '+(irisGlobalPct()===null?'sem':irisGlobalPct()+'% acerto')+' · streak '+irisStreak()+' dia(s) · fracos: '+(w.join(', ')||'sem amostra');
+  }catch(e){ return ''; } }
+/* pergunta ao agente; mantém 'digitando' até a resposta chegar */
+function irisAskAgent(text){
+  irisTyping(true);
+  const body={ message:text, context:irisContextForAgent(), history:[] };
+  fetch(IRIS.agentUrl+'/ask', { method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(body) })
+  .then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.json(); })
+  .then(function(j){
+    irisTyping(false);
+    if(j && j.answer){ irisAddMsg(irisMdLite(j.answer),'iris'); }
+    else throw new Error('sem resposta'); })
+  .catch(function(){
+    IRIS.agentOnline=false; irisAgentBadge();
+    irisTyping(false);
+    irisAddMsg(irisFallback(text, IRIS.norm(text)),'iris'); }); }
+/* markdown mínimo → HTML seguro (negrito, itálico, código, listas, quebras) */
+function irisMdLite(s){
+  let h=irisEsc(String(s||''));
+  h=h.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
+       .replace(/(^|\s)\*([^*\n]+)\*/g,'$1<i>$2</i>')
+       .replace(/`([^`\n]+)`/g,'<span class="formula">$1</span>');
+  return h.replace(/\n/g,'<br>'); }
+
+/* ============ avisos proativos ============ */
+function irisPingOn(on){
+  const ping=document.getElementById('irisPing'); if(ping) ping.style.display=on? '':'none'; }
+function irisHasWork(){
+  try{ return irisDueTopics().length>0 || irisDueEnem().length>0; }catch(e){ return false; } }
+function irisHousekeeping(){
+  irisPingOn(irisHasWork()); }
+function irisAfterExam(kind, score){
+  try{
+    const msg = kind==='enem'
+      ? 'Prova encerrada! Sua média TRI foi <b>'+score+'</b>. Eu já separei as questões erradas e em branco na trilha de revisão — quer o roteiro de correção agora?'
+      : 'Simulado concluído! Eu registrei tudo. O próximo passo é a revisão dirigida das erradas — é onde a curva de aprendizado mais sobe.';
+    if(typeof toast==='function') toast('🪷 ÍRIS: revise as erradas — ela separou tudo pra você');
+    setTimeout(function(){
+      try{
+        const p=document.getElementById('irisPanel');
+        if(p && !IRIS.open){ irisToggle(); }
+        irisAddMsg(msg,'iris',[{ask:'revisar as erradas'},{ask:'meu desempenho geral'}]);
+      }catch(e){}
+    }, 1200);
+  }catch(e){} }_ic('porcentagem',"Porcentagem","Parte de um todo dividido em 100. Três relações básicas: <b>parte = %×total</b>, <b>% = parte/total×100</b>, <b>total = parte/%</b>. A armadilha clássica são as <b>variações sucessivas</b> (ver MAT-011): nunca some percentuais aplicados em bases diferentes — multiplique os fatores.");
+_ic('regra de tres',"Regra de Três","Relaciona grandezas proporcionais. Antes de montar a proporção, pergunte: <b>quando uma aumenta, a outra aumenta (direta) ou diminui (inversa)?</b> Inversa: uma grandeza entra invertida (recíproco).","3 dinheiros → 5 pães · 9 dinheiros → x → x=9×5/3");
+_ic('equacao do 1 grau',"Equação do 1º Grau","Igualdade com incógnita de expoente 1: <b>ax+b=0</b>. A estratégia é isolar a incógnita: passe o que estiver somando para o outro lado trocando o sinal, e divida pelo coeficiente. Transforme problemas de texto em equação antes de calcular.");
+_ic('sistemas lineares',"Sistemas Lineares","Conjunto de equações compartilhando incógnitas. Métodos: <b>adição</b> (some as equações eliminando uma variável), <b>substituição</b> (isole em uma e substitua na outra). Interpretação geométrica: 2 retas → ponto único de interseção.");
+_ic('funcoes',"Funções","Relação em que cada entrada tem <b>única</b> saída: f(x)=y. Elementos: <b>domínio</b> (entradas válidas), <b>imagem</b> (saídas), <b>lei</b> (a regra). Sempre confira o domínio antes de calcular: raiz exige radicando ≥ 0; fração exige denominador ≠ 0.","f(x)=x²: entra 3 → sai 9");
+_ic('geometria pitagoras',"Teorema de Pitágoras","Em triângulo <b>retângulo</b>: quadrado da hipotenusa = soma dos quadrados dos catetos.","a²+b²=c²");
+_ic('geometria areas',"Áreas de Figuras Planas","Fórmulas base: retângulo b×h; triângulo b×h/2; círculo πr²; trapézio (B+b)×h/2. Cuidado com <b>base de referência da altura</b> (especialmente em paralelogramos inclinados) e com unidade pedida (m² vs cm²: fator 10.000, não 100).");
+_ic('geometria volumes',"Volumes de Sólidos","Prisma/cilindro: área da base × altura. Pirâmide/cone: um terço disso. Esfera: 4/3·πr³. O volume é 'quantas unidades cúbicas cabem' — em trocas de forma (derretimento, transbordamento) o volume se <b>conserva</b>.");
+_ic('probabilidade',"Probabilidade","Medida de chance: <b>casos favoráveis / casos possíveis</b>, entre 0 e 1. Regra de ouro: 'pelo menos um' → calcule o contrário e faça 1−P(nenhum). Eventos independentes multiplicam-se.","P(face)=1/6 em dado honesto");
+_ic('estatistica',"Estatística Descritiva","Média: soma÷quantidade — sensível a outliers. Mediana: valor central dos dados ordenados — robusta. Moda: o mais frequente. Amplitude: máximo−mínimo. Os distratores clássicos do ENEM vivem na troca média↔mediana quando há um valor extremo.");
+_ic('analise combinatoria',"Análise Combinatória","Contar sem listar. Princípio multiplicativo: escolhas em sequência multiplicam-se (3 blusas × 4 calças = 12 looks). Distinguir: <b>permutação</b> (reordenar tudo, n!), <b>arranjo</b> (ordem importa), <b>combinação</b> (orda não importa).");
+_ic('razao e proporcao',"Razão e Proporção","Razão: divisão entre grandezas (3:4). Proporção: igualdade de razões. Grandeza-quadrado e grandeza-cubo: área cresce com quadrado da escala, volume com cubo — dobrar o lado da caixa <b>quadruplica</b> a área e <b>octuplica</b> o volume.");
+_ic('cinematica mru',"Movimento Retilíneo Uniforme (MRU)","Velocidade <b>constante</b>: aceleração nula.","ΔS = v·Δt");
+_ic('cinematica mruv',"Movimento Uniformemente Variado (MRUV)","Velocidade muda a ritmo <b>constante</b> (aceleração fixa).","ΔS = v₀t + at²/2 · v = v₀+at · v²=v₀²+2aΔS");
+_ic('dinamica',"Dinâmica (Leis de Newton)","1ª: sem força resultante, o movimento <b>não muda</b> (inércia). 2ª: <b>F=m·a</b> — força resultante na direção da aceleração. 3ª: ação e reação em corpos diferentes, nunca se cancelam num mesmo corpo.","F = m·a");
+_ic('trabalho e energia',"Trabalho e Energia","Trabalho: componente da força ao longo do deslocamento.","τ = F·d·cosθ");
+_ic('hidrostatica',"Hidrostática","Pressão em líquido: cresce com profundidade.","P = p·g·h (p = densidade)");
+_ic('termologia',"Termologia","Calor sensível muda temperatura; latente muda <b>fase</b> (derreter/evaporar sem esquentar).","Q = m·c·ΔT · Q = m·L");
+_ic('ondulatoria',"Ondulatória","Onda transporta <b>energia</b>, não matéria.","v = λ·f");
+_ic('optica',"Óptica","Reflexão: ângulo de incidência = reflexão. Refração: luz muda de direção ao trocar de meio (Snell), e a velocidade muda junto. Lentes convergentes (bordas finas) focalizam; divergentes espalham. Olho: miopia foca antes da retina (lente divergente corrige).");
+_ic('eletromagnetismo',"Eletromagnetismo","Campos magnéticos nascem de correntes, e campos variando criam correntes (indução — base do gerador). Força em fio com corrente: <b>mão direita</b> — dedos no campo, polegar na corrente, palma empurra.","F = B·i·L");
+_ic('estequiometria',"Estequiometria","Contabilidade das reações: <b>balancear</b> a equação, converter massa→mols (÷ massa molar), usar os coeficientes como razão, converter de volta. O passo crítico é usar o <b>reagente limitante</b> — o que acaba primeiro determina o máximo de produto.");
+_ic('solucoes',"Soluções","Mistura homogênea: solvente (meio) + soluto (dissolvido). Concentuação comum em g/L; molaridade em mol/L — não misture as unidades. Diluição adiciona solvente: a quantidade de soluto não muda, só o volume (C₁V₁=C₂V₂).");
+_ic('acidos e bases ph',"Ácidos, Bases e pH","Arrhenius simplifica (H⁺ e OH⁻); Brønsted-Lowry é a plataforma: <b>ácido doa H⁺, base recebe</b>. pH escala logarítmica: <b>pH = −log[H⁺]</b>, e ph+pOH=14.","pH+pOH=14");
+_ic('atomistica',"Atomística","Modelos evoluíram: Dalton (bola), Thomson (pudim), Rutherford (núd. planetary), Bohr (níveis fixos). Número atômico Z = prótons = identidade; número de massa A = prótons+neutrons. Isótopos: mesmo Z, A diferente. Elétrons em camadas: 2, 8, 18...");
+_ic('ligacoes quimicas',"Ligações Químicas","Iônica: metais × ametais — transfere elétrons, sólidos cristalinos, conduzem fundidos/dissolvidos. Covalente: ametais — compartilham, moléculas. Metálica: cátions em 'mar' de elétrons livres — condução e maleabilidade. O tipo de ligação explica as propriedades físicas.");
+_ic('funcoes inorganicas',"Funções Inorgânicas","Óxidos (metal+O), ácidos (H⁺ inicial), bases (OH⁻ final), sais (metal+radical), sais hidratados. Nomenclatura determina a fórmula: 'hipo-oso-per' para o oxigênio; sufixo -oso (menos O) e -ico (mais O). Reação de neutralização: ácido+base → sal+água.");
+_ic('eletroquimica',"Eletroquímica","Oxidação = perde elétrons; redução = ganha. Pilhas: espontâneas (diferença de potencial). Eletrólse: forçada por corrente externa. A regra do tempo: <b>Q = i·t</b>, carga em coulombs. Reatividade dos metais define qual eletrodo é o ânodo (oxidação).");
+_ic('quimica organica',"Química Orgânica","Base: cadeias carbônicas. Funções por grupo funcional: álcool (−OH), aldeído (−CHO), cetona, ácido carboxílico (−COOH), éster, éter, amina, amida. Isomeria: mesma fórmula, estrutura diferente. Combustão completa de hidrocarboneto → CO₂+H₂O.");
+_ic('quimica ambiental',"Química Ambiental","Poluentes clássicos: SO₂ (chuva ácida), CFC (buraco na camada de ozônio — radical cloro destrói O₃), CO₂ (efeito estufa), CO (toxidade: liga-se à hemoglobina no lugar do O₂). Ciclos biogeoquímicos fecham a matéria; energia flui aberta.");
+_ic('citologia',"Citologia","Procariotos sem carioteca; eucariotos com núcleo organizado. Organelas com função: mitocôndrias (respiração), ribossomos (síntese), lisossomos (digestão), complexo de Golgi (expedição), cloroplastos (fotossíntese). Membrana: permeabilidade seletiva — base do transporte.");
+_ic('genetica',"Genética","Alelos dominantes (A) mascaram recessivos (a) no heterozigoto. Primeira lei de Mendel: cada parental contribui com um alelo. Cruzamentos com chave: contagem de fenótipos ×4 no quadrado de Punnett. Herança: dominante passa geração a geração; recessiva 'pula' gerações via portadores.","Aa × Aa → 1AA:2Aa:1aa (3 dominantes : 1 recessivo)");
+_ic('evolucao',"Evolução","Seleção natural: pressão do ambiente <b>filtra</b> variações já existentes — não direciona, não quer nada. Deriva genética: aleatório em populações pequenas. Especiação: isolamento reprodutivo acumulando diferenças. Anatomia comparada (estruturas homólogas) evidencia ancestral comum.");
+_ic('ecologia',"Ecologia","Fluxo de energia: <b>unidirecional</b> (sol → produtores → consumidores, ~10% transferido entre níveis) e <b>pirâmide invertida de biomassa</b> possível em ecossistemas de renovação rápida. Ciclos de matéria: fechados. Relações ecológicas: predação, mutualismo (ganha-ganha), comensalismo, parasitismo.");
+_ic('fisiologia humana',"Fisiologia Humana","Homeostase = manter constante. Sistema neural: neurônio transmite impulsos eletricamente; sinapse química. Endócrino: hormônios via sangue, resposta lenta e duradoura. Insulina baixa glicose; glucagon sobe — antagonismo é a regra geral de regulação.");
+_ic('parasitologia',"Parasitologia","Ciclos: direto (ovos → hospedeiro) ou com <b>vetor/hospedeiro intermediário</b>. Profilaxia = romper o ciclo: saneamento (água/esgoto) corta a transmissão fecal-oral; vacinação não existe para helmintos — higiene e tratamento é o caminho. Saeb-mündchen: relação hospedeiro-parasita bem-adaptado não mata rápido.");
+_ic('botanica e zoologia',"Botânica e Zoologia","Plantas: briófitas sem vasos, pteridófitas com vasos, gimnospermas semente nua, angiospermas fruto+flor e dupla fecundação. Animais: poríferos/celetrados (parasitas fixos), moluscos, anelídeos, artrópodes (exoesqueleto quitinoso), cordados (notocorda). Classificação é função da adaptação ao ambiente.");
+_ic('reproducao',"Reprodução","Assexuada: clones — bactéria se divide, hidra brota. Sexuada: variabilidade genética — a 'vantagem evolutiva' é adaptar-se mais rápido a mudanças. Na espécie humana: gametogênese (espermatozoides contínuos, ovários ciclos), fecundação na tuba, implantação no útero.");
+_ic('diversidade',"Diversidade da Vida","Vírus: não são células — cristal inertes fora do hospedeiro, parasita obrigatório dentro. Bactérias: unicelulares procariotas — decompositores, ciclos do nitrogênio, Englerh-Kingdoms. Cogumelos: decompositores. Protistas: euglénicos, algas. Vírus e bactérias não têm em comum a estrutura celular.");
+_ic('interpretacao de texto',"Interpretação de Texto","O ENEM cobra <b>inferência</b>: o que o texto sustenta, não o que é verdade no mundo. Estratégia: localize a passagem que fundamenta cada alternativa — sem passagem, elimine. Cuidado com o distrator 'verdadeiro mas não dito': é a isca nº 1.");
+_ic('gramatica fonologia',"Fonologia","Estuda os <b>fones</b> como unidades sonoras distintivas. Vogais: sílabo central; consoantes: obstruem. Encontros vocálicos (ditongo: 1 sílaba; hiato: 2), dígrafos (ch, lh, nh, rr, ss: 2 letras 1 som). A <b>ortografia</b> segue etimologia, não som.");
+_ic('gramatica ortografia',"Ortografia","Uso do ce-ci: 'ce' antes de A, O, U (ceifa); 'ci' antes de E, I (cigarro). X/ch, g/j por etimologia. Por que (interrogativo) × porque (explicativo) × porquê (substantivo) × por quê (fim de frase). Acentuação: proparoxítonas todas; paroxítonas quando terminam em L, R, X, N, PS.");
+_ic('gramatica morfologia',"Morfologia","Classes: substantivo (nomeia), adjetivo (qualifica), artigo, numeral, pronome, verbo (ação/estado), advérbio, preposição, conjunção, interjeição. Verbo é a única que admite <b>flexão de tempo</b> — o ENEM cobra função da palavra no <b>contexto</b>, não a classe em si.");
+_ic('gramatica sintaxe',"Sintaxe","Termos essenciais: sujeito (quem realiza) e predicado. Objeto direto (verbo transitivo direto, sem preposição obrigatória) × objeto indireto (preposição exigida pelo verbo). Frase sem sujeito: verbos <b>impessoais</b> (chover, haver no sentido de existir, fazer tempo).");
+_ic('gramatica regencia',"Regência Verbal","Cada verbo exige preposição específica: <b>assistir A</b> algo (ver); assistir alguém (socorrer — direto). Preferir X a Y (não 'preferir do que'). Obedecer A. Visar algo (direto, almejar) × visar A (preposição quando anteparo). Erro clássico: 'assistir o filme' por 'assistir ao filme'.");
+_ic('variacao linguistica',"Variação Linguística","Toda língua varia em tempo (mudança histórica), espaço (regionalismos), grupo social (jargão, gíria) e situação (formal/informal). <b>Não existe hierarquia</b> entre variedades: norma popular não é 'erro', é regra de outro grupo. Preconceito linguístico = julgar o falante pela variedade.");
+_ic('semantica',"Semântica","Significado das palavras. Sinônimos (mesmo sentido), antônimos, homônimos (som/escrita iguais, sentidos distintos: manga fruta/roupa), parônimos (som parecido, sentido diferente: 'iminente'×'eminente'). Denotação: sentido literal; conotação: figurado (boca do rio).");
+_ic('literatura',"Literatura","Escolas literárias: cada uma responde ao seu tempo — Classicismo (racional), Barroco (contraste/conflito), Romantismo (sentimento/idealização), Realismo (crítica social observacional), Modernismo (ruptura, verso livre, antropofagia). O ENEM cobra a <b>função do recurso</b>: por que o autor usou isso.");
+_ic('lingua inglesa',"Inglês (SAT/ENEM)","Reading: skim para estrutura, scan para detalhe. Conectores guiadores: <b>however</b> (contraste), <b>therefore</b> (consequência), <b>although</b> (concessiva). Tempos: present perfect (passado com efeito no presente) × simple past (terminado). No SAT, a resposta correta é parafrase literal do texto.");
+_ic('lingua espanhola',"Espanhol","Falsos cognatos: 'exquisito' = delicioso; 'embarazada' = grávida; 'idioma' pode ser 'idiote'. Subjuntivo após expressões de deseço/dúvida. Ser (identidade, essência) × estar (estado, localização). Gusta (singular) × gustan (plural) — o sujeito vem depois.");
+_ic('generos textuais',"Gêneros Textuais","Cada gênero tem <b>função+estrutura</b>: artigo científico (tese-evidência), carta aberta (tese-argumento-recado), crônica (cotidiano com tom), infographic (dado visual). Coesão: retomada pronominal, conectivos, elipse. Intertextualidade: um texto dialoga com outro (paráfrase, alusão).");
+_ic('redacao',"Redação ENEM","5 competências × 200: norma culta, atendimento à proposta (agente/modo/efeito/detalhamento na <b>intervenção</b>), argumentação com repertório legítimo (não clichê), coesão (conectivos e retomadas), modalidade (projeto de texto). Estratégia: 4 parágrafos — contexto+tese, 2 argumentos com dados, proposta concreta.");
+_ic('gramatica pontuacao',"Pontuação","Vírgula separa; nunca une orações completas sem conjunção (erro: vírgula vírgula). Ponto e vírgula: separa itens de lista complexa, une orações relacionadas. Dois-pontos: anuncia. Travessão: intercalação. A vírgula antes do 'e' só quando os sujeitos são <b>differentes</b>.");
+_ic('historia do brasil',"História do Brasil","Linha mestra: Colônia (extração, escravidão) → Império (independência política, manter estrutural) → República (Oligárquica → Vargas → JK → Militar → Redemocratização). Cada transição troca o centro de poder mantendo as <b>estruturas</b> — o ENEM cobra isso, não datas soltas.");
+_ic('historia geral',"História Geral","Revolução Francesa: liberdade/igualdade/fraternidade — o rompimento com o absolutismo. Revolução Industrial: máquina a vapor → produção em massa → urbanização → burguesia operariado. Guerra Fria: capitalismo × socialismo, mundo bipolar, conflitos periféricos (Vietnã).");
+_ic('geografia fisica',"Geografia Física","Clima: padrão <b>longo</b>; tempo: condição <b>imediata</b>. A ZCIT desloca com o sol — chuvas no verão austral. Relevo e solo determinam vegetação. Desertificação: degradação por uso + seca. Escala de Richter logarítmica: 7 é 10× maior que 6.");
+_ic('geografia humana',"Geografia Humana","Urbanização tardia brasileira: metrópoles incharam sem infraestrutura — favelas e transporte precário herdados. Êxodo rural →城中 macrocefalia. Desigualdade socioespacial: moradia × localização reflete renda — o mapa da cidade é o mapa da renda.");
+_ic('geografia economica',"Geografia Econômica","Globalização: fragmentação da produção (cada país uma etapa) + integração dos mercados. Blocos regionais (MERCOSUL, UE) baixam barreiras entre si. Commodity: produto primário sem diferenciação — o Brasil exporta ferro, importa aço: troca desigual.");
+_ic('geografia do brasil',"Geografia do Brasil","Regionalização clássica: N/NE/SE/Sul/Centro-Oeste, cada um com função econômica. Nordeste: agronegócio da caatinga + petróleo. Sudeste: industrial. O avanço da soia segue corredores de exportação (BR-163) — pressão fundiária sobre a Amazônia e o Cerrado.");
+_ic('filosofia',"Filosofia","Filosofia nasce do <b>espanto</b> — perguntar pelo fundo. Ética: qual a ação correta? Kant: universalizável (regra que todos podem seguir). Utilitarista: maximiza bem-estar. Contractualismo: acordos como base da legitimidade. Sócrates: método interrogativo — a resposta nasce do diálogo.");
+_ic('sociologia',"Sociologia","Durkheim: fatos sociais (externos, coercitivos, gerais) — sociedade acima do indivíduo. Weber: ação social com <b>sentido</b>. Marx: infraestrutura econômica molda a superestrutura — classes em conflito. Bourdieu: capital cultural reproduz desigualdade via escola.");
+_ic('geografia politica',"Geografia Política","Soberania: Estado decide dentro do território. Direitos humanos acima da soberania em genocídio (intervenção). Organismos: ONU (segurança), FMI/Banco Mundial (finanças — voto ponderado por cota). Fronteiras são construções políticas, não naturais.");
+_ic('tri',"TRI (Teoria de Resposta ao Item)","Modelo do ENEM: cada questão tem dificuldade <b>b</b> e você tem habilidade <b>θ</b>. Acertar uma difícil vale mais — errar uma fácil pesa mais. A nota nasce da interação: dois alunos com mesmo número de acertos têm notas diferentes dependendo de <b>quais</b> acertos.");
+_ic('theta',"θ (theta)","Sua habilidade estimada (0–10) nesta plataforma. Atualizada a cada resposta via Elo/IRT: acerto acima do esperado sobe bastante, erro abaixo do esperado cai. O próximo item é escolhido cruzando seu θ com a dificuldade b disponível — desafio sempre na medida.");
+_ic('elo',"Sistema Elo","Ranking xadrez adaptado: cada jogador (e cada questão!) tem rating. Acerto contra favorito → rating sobe muito. Empate contra zebrate → quase nada. A plataforma usa para calibrar você E as questões ao mesmo tempo.");
+_ic('irt',"IRT (Teoria de Resposta ao Item)","Família de modelos que estima <b>habilidade</b> e <b>parâmetros do item</b> (dificuldade, discriminação, chute). Mais robusta que % de acerto: ignora sorte. A platforma usa Elo-like simplificado: rápido e sem gabarito calibrado.");
+_ic('sm2',"Repetição Espaçada (SM-2)","Memória decai em curva previsível: revisar no momento do esquecimento quase-zera reseta a curva com intervalo maior. Erro → volta em 1 dia; acerto → 3, 7, 16, 35... dias. É por isso que a aba Revisão agenda as suas erradas.");
+_ic('enem',"ENEM","Exame com 180 questões em 2 dias + redação. Nota por TRI (ver conceito TRI). Áreas: Linguagens, Humanas, Natureza, Matemática. Competências da redação valem 200 cada. A plataforma tem simulado completo com TRI e redação corrigida por competências.");
+_ic('sat',"SAT","Exame americano para admissão universitária: Reading & Writing + Math, módulos cronometrados de ~32 min com adaptação por desempenho. Cada erro em questão fácil custa mais — ritmo e precisão importam mais que profundidade.");
+_ic('ph',"pH","Logaritmo da concentração de H⁺: <b>pH = −log[H⁺]</b>. Escala 0–14, 7 neutro. Cada unidade = 10× na concentração — diluição 10× → pH sobe 1. pH+pOH=14, e [H⁺]×[OH⁻]=10⁻¹⁴ sempre.");
+_ic('punnett',"Quadro de Punnett","Tabela de cruzamentos genéticos: cada célula combina um gameta de cada parental. Probabilidade do genótipo = contagem/total. Para heterozigoto × heterozigoto: 4 células → 1AA, 2Aa, 1aa → fenótipos 3:1.");
+_ic('pitagoras',"Teorema de Pitágoras","Triângulo retângulo: <b>a²+b²=c²</b>. Catetos formam o ângulo reto; hipotenusa é sempre oposta a ele. Aplicações: distância diagonal, escala de mapa, altura de acessos rampas.");
+_ic('logaritmo',"Logaritmo","Operação inversa da exponenciação: <b>log_b(x) = 'b elevado a quê dá x'</b>.","log₁₀(1000) = 3 porque 10³=1000");
+_ic('newton',"Leis de Newton","1ª (inércia): sem força resultante, velocidade constante. 2ª: <b>F=m·a</b>. 3ª: ação e reação têm mesmo módulo, sentidos opostos, em corpos <b>distintos</b> — nunca se cancelam num mesmo corpo.");
+_ic('mitose',"Mitose e Meiose","Mitose: 1 célula → 2 <b>idênticas</b> (crescimento, reparo). Meiose: 1 → 4 com <b>metade dos cromossomos</b> (gametas) + crossing-over = variabilidade — a razão da reprodução sexuada.");
+_ic('fotossintese',"Fotossíntese","Cloroplasto converte luz em matéria orgânica:","6CO₂ + 6H₂O + luz → C₆H₁₂O₆ + 6O₂");
+_ic('efeto estufa',"Efeito Estufa","Gases (CO₂, CH₄, vapor) absorvem radiação infravermelha reemitida pela superfície, retendo calor. Natural e necessário (~15°C médios); o problema é a intensificação por combustíveis fósseis. Confunda não: buraco de ozônio (CFC, radiação UV) é outro problema.");
+_ic('tratado de tordesilhas',"Tratado de Tordesilhas","1494, Espanha e Portugal dividem o mundo por meridiano (370 léguas de Cabo Verde). O Brasil 'ocidental' nasce de um acaso da linha — e a exploração do pau-brasil violava a linha, movendo a colonização para dentro.");
+if(IRIS_CONCEPTS['evolucao']) IRIS_CONCEPTS['evolucao'].a=['selecao natural', 'darwin', 'adaptacao'];
+if(IRIS_CONCEPTS['citologia']) IRIS_CONCEPTS['citologia'].a=['celula', 'organelas'];
+if(IRIS_CONCEPTS['genetica']) IRIS_CONCEPTS['genetica'].a=['heranca', 'alelos', 'heredograma'];
+if(IRIS_CONCEPTS['ecologia']) IRIS_CONCEPTS['ecologia'].a=['cadeia alimentar', 'fluxo de energia', 'bioma'];
+if(IRIS_CONCEPTS['fisiologia humana']) IRIS_CONCEPTS['fisiologia humana'].a=['hormonios', 'sistema endocrino', 'neuronio'];
+if(IRIS_CONCEPTS['termologia']) IRIS_CONCEPTS['termologia'].a=['calor', 'dilatacao'];
+if(IRIS_CONCEPTS['ondulatoria']) IRIS_CONCEPTS['ondulatoria'].a=['som', 'onda', 'doppler'];
+if(IRIS_CONCEPTS['optica']) IRIS_CONCEPTS['optica'].a=['lentes', 'reflexao', 'refracao'];
+if(IRIS_CONCEPTS['hidrostatica']) IRIS_CONCEPTS['hidrostatica'].a=['empuxo', 'arquimedes', 'pressao hidrostatica'];
+if(IRIS_CONCEPTS['atomistica']) IRIS_CONCEPTS['atomistica'].a=['atomo', 'modelos atomicos', 'isotopos'];
+if(IRIS_CONCEPTS['ligacoes quimicas']) IRIS_CONCEPTS['ligacoes quimicas'].a=['ligacao ionica', 'ligacao covalente', 'ligacao metalica'];
+if(IRIS_CONCEPTS['estequiometria']) IRIS_CONCEPTS['estequiometria'].a=['balanceamento', 'reagente limitante', 'mol'];
+if(IRIS_CONCEPTS['solucoes']) IRIS_CONCEPTS['solucoes'].a=['concentracao', 'molaridade', 'diluicao'];
+if(IRIS_CONCEPTS['acidos e bases ph']) IRIS_CONCEPTS['acidos e bases ph'].a=['acido', 'base', 'neutralizacao'];
+if(IRIS_CONCEPTS['redacao']) IRIS_CONCEPTS['redacao'].a=['competencias da redacao', 'nota mil redacao', 'intervencao'];
+if(IRIS_CONCEPTS['interpretacao de texto']) IRIS_CONCEPTS['interpretacao de texto'].a=['inferencia'];
+if(IRIS_CONCEPTS['variacao linguistica']) IRIS_CONCEPTS['variacao linguistica'].a=['preconceito linguistico', 'norma culta'];
+if(IRIS_CONCEPTS['historia do brasil']) IRIS_CONCEPTS['historia do brasil'].a=['era vargas', 'colonizacao', 'republica velha'];
+if(IRIS_CONCEPTS['geografia fisica']) IRIS_CONCEPTS['geografia fisica'].a=['clima tempo', 'relevo', 'zcit'];
+if(IRIS_CONCEPTS['geografia economica']) IRIS_CONCEPTS['geografia economica'].a=['globalizacao', 'commodity', 'troca desigual'];
+if(IRIS_CONCEPTS['filosofia']) IRIS_CONCEPTS['filosofia'].a=['etica', 'kant', 'utilitarismo'];
+if(IRIS_CONCEPTS['sociologia']) IRIS_CONCEPTS['sociologia'].a=['durkheim', 'marx', 'desigualdade social'];
+if(IRIS_CONCEPTS['geografia politica']) IRIS_CONCEPTS['geografia politica'].a=['soberania', 'fronteira'];
+if(IRIS_CONCEPTS['trabalho e energia']) IRIS_CONCEPTS['trabalho e energia'].a=['energia cinetica', 'energia potencial'];
+if(IRIS_CONCEPTS['dinamica']) IRIS_CONCEPTS['dinamica'].a=['forca resultante', 'inercia'];
+if(IRIS_CONCEPTS['funcoes']) IRIS_CONCEPTS['funcoes'].a=['dominio imagem', 'funcao quadratica'];
+if(IRIS_CONCEPTS['probabilidade']) IRIS_CONCEPTS['probabilidade'].a=['chance acaso'];
+if(IRIS_CONCEPTS['estatistica']) IRIS_CONCEPTS['estatistica'].a=['media mediana moda', 'outlier'];
+if(IRIS_CONCEPTS['geometria pitagoras']) IRIS_CONCEPTS['geometria pitagoras'].a=['hipotenusa', 'cateto'];
+if(IRIS_CONCEPTS['quimica ambiental']) IRIS_CONCEPTS['quimica ambiental'].a=['chuva acida', 'poluicao'];
+if(IRIS_CONCEPTS['fotossintese']) IRIS_CONCEPTS['fotossintese'].a=['clorofila', 'ciclo de calvin'];
+if(IRIS_CONCEPTS['logaritmo']) IRIS_CONCEPTS['logaritmo'].a=['log base'];
+if(IRIS_CONCEPTS['tri']) IRIS_CONCEPTS['tri'].a=['teoria de resposta ao item', 'tri do enem'];
+if(IRIS_CONCEPTS['sm2']) IRIS_CONCEPTS['sm2'].a=['curva do esquecimento', 'spaced repetition'];
+if(IRIS_CONCEPTS['mitose']) IRIS_CONCEPTS['mitose'].a=['meiose', 'divisao celular', 'crossing over'];
+if(IRIS_CONCEPTS['newton']) IRIS_CONCEPTS['newton'].a=['terceira lei', 'inercia'];
+if(IRIS_CONCEPTS['efeto estufa']) IRIS_CONCEPTS['efeto estufa'].a=['aquecimento global', 'gases de efeito estufa'];
+
 boot();
+try{ if(typeof irisHousekeeping==='function') irisHousekeeping(); }catch(e){}
+try{ if(typeof irisProbeAgent==='function') irisProbeAgent(); }catch(e){}
 </script>
 </body>
 </html>
