@@ -1,0 +1,78 @@
+# AdaptIA
+
+Plataforma de estudos para ENEM e SAT com frontend React e TypeScript, API Flask e PostgreSQL.
+
+## Desenvolvimento local
+
+Use Node.js 20 ou superior e Python 3.12. Os comandos abaixo usam Bash e partem da raiz do projeto.
+
+### API
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r adaptia_server/requirements.txt
+python -m pip install pgserver==0.1.4
+python -m flask --app adaptia_server.server init-db
+python -m flask --app adaptia_server.server run --port 5000
+```
+
+O `pgserver` cria um PostgreSQL local em `adaptia_server/pgdata/`. Se já tiver um PostgreSQL, defina `DATABASE_URL` no ambiente antes de executar `init-db` e iniciar a API. Nesse caso, a instalação do `pgserver` é opcional. Use uma base de dados com permissão para criar as tabelas.
+
+### Frontend
+
+Em outro terminal, na raiz do projeto, execute:
+
+```bash
+npm ci
+npm run dev
+```
+
+Abra [http://localhost:3000](http://localhost:3000). O Vite encaminha requisições `/api` ao Flask em `http://127.0.0.1:5000`. Se a API estiver em outra porta, defina `ADAPTIA_API_TARGET` ao iniciar o Vite.
+
+## Build e execução com Flask
+
+Com as dependências instaladas e o banco inicializado:
+
+```bash
+npm run build
+source .venv/bin/activate
+python -m flask --app adaptia_server.server run --port 5000
+```
+
+Abra [http://localhost:5000](http://localhost:5000). O Flask serve os arquivos de `dist/`, as rotas do React e a API no mesmo endereço. A rota `/api/ping` verifica se a API está respondendo.
+
+Inclua `adaptia_server/question_keys.json` no pacote do backend. O build gera
+esse arquivo a partir do banco de questões da mesma versão do frontend para
+conferir as respostas e calcular XP e medalhas.
+
+Sirva o frontend e `/api` sob o mesmo endereço público. Em produção, use HTTPS e defina
+`ADAPTIA_SECURE_COOKIES=1`. Atrás de um proxy reverso controlado pela hospedagem,
+defina `ADAPTIA_TRUSTED_PROXIES` com o número exato de proxies que acrescentam
+o IP do cliente em `X-Forwarded-For`. O padrão usa o IP da conexão direta.
+
+## Atualização do banco
+
+Em um banco já em uso, execute `python -m flask --app adaptia_server.server init-db`
+antes de subir a versão. O comando cria as estruturas necessárias e preserva
+as contas e o progresso. A atualização que introduziu cookies encerra as sessões
+de login antigas. As sessões de estudo anteriores à verificação de respostas
+continuam disponíveis no histórico, sem efeito retroativo no ranking.
+
+## Testes de ponta a ponta
+
+Instale o Chrome ou Chromium e o `pgserver` conforme a seção de desenvolvimento.
+Com o ambiente virtual Python ativado e Node.js 22 ou superior, execute:
+
+```bash
+npm test
+```
+
+O comando compila o frontend, inicializa um PostgreSQL temporário e abre um
+perfil descartável do navegador. Os testes usam portas locais e passam pela API
+e pelas páginas do build. Também verificam isolamento por conta e reenvio
+simultâneo da mesma sessão. Defina `CHROME_BIN` se o navegador estiver instalado
+com outro nome ou fora do PATH.
+
+Se já tiver compilado o frontend, use `python -B tests/run_e2e.py` para rodar
+somente a verificação da API e do navegador.

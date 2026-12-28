@@ -1,0 +1,125 @@
+import { useEffect, useState } from 'react'
+import { ChevronLeft, ChevronRight, Trophy } from 'lucide-react'
+import { fetchLeaderboard, useAuth } from '../hooks/useAuth'
+import type { Leaderboard } from '../lib/competition'
+import { generateRanking } from '../lib/user-data'
+import { Avatar } from '../components/ui/Avatar'
+import { Badge } from '../components/ui/Badge'
+import { Button } from '../components/ui/Button'
+import { Card } from '../components/ui/Card'
+import { cn } from '../lib/utils'
+
+const PAGE_SIZE = 10
+
+export function Ranking() {
+  const { user, isDemo } = useAuth()
+  const [leaderboard, setLeaderboard] = useState<Leaderboard | null>(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const [page, setPage] = useState(1)
+
+  useEffect(() => {
+    if (isDemo) return
+    let active = true
+    fetchLeaderboard()
+      .then(result => { if (active) setLeaderboard(result) })
+      .catch((error: unknown) => {
+        if (active) setError(error instanceof Error ? error.message : 'Ranking temporariamente indisponível.')
+      })
+    return () => { active = false }
+  }, [isDemo, user?.id, attempt])
+
+  const demoEntries = isDemo ? generateRanking(user).map(entry => ({ ...entry, pos: entry.rank })) : []
+  const entries = isDemo ? demoEntries : leaderboard?.ranking ?? []
+  const position = isDemo ? user?.rank : leaderboard?.me_pos
+  const total = isDemo ? entries.length : leaderboard?.total
+  const pageCount = Math.max(1, Math.ceil(entries.length / PAGE_SIZE))
+  const pageEntries = entries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+
+  function retry() {
+    setError('')
+    setLeaderboard(null)
+    setPage(1)
+    setAttempt(previous => previous + 1)
+  }
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="font-display text-display-lg text-text">Ranking global</h1>
+        <p className="text-text-muted mt-2">Ganhe 2 XP por questão distinta respondida e 10 XP no primeiro acerto.</p>
+      </header>
+
+      {position && (
+        <Card variant="gradient-border" padding="lg" className="flex items-center gap-4">
+          <Trophy className="h-8 w-8 text-accent-blue" aria-hidden="true" />
+          <div>
+            <p className="text-text-muted text-ui-sm">Sua posição</p>
+            <p className="font-display text-display-sm text-text">#{position.toLocaleString('pt-BR')}</p>
+          </div>
+        </Card>
+      )}
+
+      <Card variant="elevated" padding="lg" className="space-y-4">
+        <h2 className="font-display text-display-sm text-text">Classificação</h2>
+        {error ? (
+          <div className="space-y-3">
+            <p role="alert" className="text-red-500">{error}</p>
+            <Button size="sm" variant="secondary" onClick={retry}>Tentar novamente</Button>
+          </div>
+        ) : !isDemo && !leaderboard ? (
+          <p role="status" className="text-text-muted">Carregando classificação…</p>
+        ) : !entries.length ? (
+          <p className="text-text-muted">Conclua uma sessão verificada para ganhar XP e entrar no ranking.</p>
+        ) : (
+          <>
+            <p className="text-text-muted text-ui-sm">
+              {total?.toLocaleString('pt-BR')} participantes{total && total > entries.length ? ` · Exibindo os ${entries.length} primeiros` : ''}
+            </p>
+            <div className="overflow-auto">
+              <table className="w-full text-left text-ui-sm">
+                <thead className="text-text-muted">
+                  <tr>
+                    <th scope="col" className="py-3 pr-4">Posição</th>
+                    <th scope="col" className="py-3 pr-4">Estudante</th>
+                    <th scope="col" className="py-3 pr-4 text-right">XP</th>
+                    <th scope="col" className="py-3 pr-4 text-right">Questões</th>
+                    <th scope="col" className="py-3 text-right">Acerto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageEntries.map(entry => (
+                    <tr key={entry.pos} className={cn('border-t border-border', entry.isMe && 'bg-accent-blue/10')}>
+                      <td className="py-3 pr-4 tabular-nums">{entry.pos}</td>
+                      <td className="py-3 pr-4">
+                        <div className="flex items-center gap-3">
+                          <Avatar name={entry.name} avatar={entry.avatar} size="sm" />
+                          <span>{entry.name}</span>
+                          {entry.isMe && <Badge variant="primary">Você</Badge>}
+                        </div>
+                      </td>
+                      <td className="py-3 pr-4 text-right tabular-nums">{entry.xp.toLocaleString('pt-BR')}</td>
+                      <td className="py-3 pr-4 text-right tabular-nums">{entry.questions.toLocaleString('pt-BR')}</td>
+                      <td className="py-3 text-right tabular-nums">{entry.accuracy}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {pageCount > 1 && (
+              <nav aria-label="Páginas da classificação" className="flex items-center justify-end gap-3">
+                <Button size="sm" variant="ghost" disabled={page === 1} onClick={() => setPage(page - 1)} aria-label="Página anterior">
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <span className="text-ui-sm text-text-muted">{page} de {pageCount}</span>
+                <Button size="sm" variant="ghost" disabled={page === pageCount} onClick={() => setPage(page + 1)} aria-label="Próxima página">
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </nav>
+            )}
+          </>
+        )}
+      </Card>
+    </div>
+  )
+}

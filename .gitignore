@@ -1,0 +1,25 @@
+# Dependências, build e logs
+node_modules/
+dist/
+*.log
+*.tsbuildinfo
+
+# Python e banco local
+__pycache__/
+*.py[cod]
+.venv/
+venv_iris/
+adaptia_server/pgdata/
+adaptia_server/question_keys.json
+
+# Configuração local
+.env
+.env.*
+!.env.example
+.claude/
+
+# Cópias e scripts locais de reparo
+/adaptia_antigo/
+/fix-*.js
+/fix-with-sed.sh
+/quick-fix.js

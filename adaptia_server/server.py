@@ -4,35 +4,63 @@ Flask + PostgreSQL (psycopg2) + bcrypt.
 
 Como funciona:
   $ pip install -r requirements.txt
+  $ python -m flask --app server init-db
   $ python server.py            # → http://localhost:5000
 
 Sem DATABASE_URL configurada, o servidor usa um PostgreSQL embutido
-(pacote `pgserver`) criado em ./pgdata — zero configuração para testar.
+(pacote opcional `pgserver`) criado em ./pgdata — zero configuração para testar.
 Em produção, defina DATABASE_URL (Neon, Supabase, Render, RDS...):
   $ DATABASE_URL=postgres://usuario:senha@host:5432/adaptia python server.py
 """
 import os
 import re
 import json
-import atexit
+import hashlib
 import secrets
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import UUID
 
-from flask import Flask, request, jsonify, send_file, redirect
+from flask import Flask, abort, g, request, jsonify, send_from_directory, redirect
 import bcrypt
 import psycopg2
 from psycopg2.extras import Json as PgJson
+from werkzeug.middleware.proxy_fix import ProxyFix
+
+if __package__:
+    from .competition import competition_progress, leaderboard, record_session, verify_answers
+else:
+    from competition import competition_progress, leaderboard, record_session, verify_answers
 
 # ------------------------------------------------------------------ config
 BASE_DIR = Path(__file__).resolve().parent
-HTML_PATH = BASE_DIR.parent / "adaptia.html"     # plataforma (rota /app)
-LOGIN_PATH = BASE_DIR.parent / "login.html"      # página de login (rota /)
+DIST_DIR = BASE_DIR.parent / "dist"
 SCHEMA_PATH = BASE_DIR / "schema.sql"
 DATA_DIR = BASE_DIR / "pgdata"          # PostgreSQL embutido (fallback)
 PORT = int(os.environ.get("PORT", "5000"))
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder=str(DIST_DIR / "assets"), static_url_path="/assets")
+trusted_proxies = int(os.environ.get("ADAPTIA_TRUSTED_PROXIES", "0"))
+if trusted_proxies > 0:
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=trusted_proxies)
+
+SESSION_COOKIE = "adaptia_session"
+SECURE_COOKIES = os.environ.get("ADAPTIA_SECURE_COOKIES") == "1"
+AUTH_WINDOW = 900
+
+@app.before_request
+def protect_api_writes():
+    # Cross-origin browsers cannot send this header without a successful CORS preflight.
+    if (request.path.startswith("/api/") and request.method in {"POST", "PUT", "PATCH", "DELETE"}
+            and request.headers.get("X-AdaptIA-Request") != "1"):
+        return jresp({"error": "Origem da requisição não autorizada."}, 403)
+
+
+@app.after_request
+def prevent_api_caching(response):
+    if request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def get_pg_uri() -> str:
@@ -44,35 +72,21 @@ def get_pg_uri() -> str:
     db = pgserver.get_server(str(DATA_DIR))
     return db.get_uri()
 
-_conn = None
-_ctx = {}
 PG_URI = get_pg_uri()
 
+
 def db():
-    """Conexão com reconexão automática caso o Neon encerre por inatividade."""
-    conn = _ctx.get("conn")
-    if conn is None or conn.closed != 0:
-        _ctx["conn"] = psycopg2.connect(PG_URI)
-        return _ctx["conn"]
+    """Abre uma conexão por requisição ou comando Flask."""
+    if "connection" not in g:
+        g.connection = psycopg2.connect(PG_URI)
+    return g.connection
 
-    try:
-        # Testa se o Neon não derrubou o socket silenciosamente
-        with conn.cursor() as cur:
-            cur.execute("SELECT 1")
-    except psycopg2.Error:
-        try:
-            conn.close()
-        except Exception:
-            pass
-        _ctx["conn"] = psycopg2.connect(PG_URI)
 
-    return _ctx["conn"]
-
-def _close():
-    try:
-        _ctx["conn"].close()
-    except Exception:
-        pass
+@app.teardown_appcontext
+def close_db(_error):
+    connection = g.pop("connection", None)
+    if connection is not None:
+        connection.close()
 
 
 # ------------------------------------------------------------------ helpers
@@ -82,17 +96,68 @@ def jresp(data, status=200):
     return jsonify(data), status
 
 
+def session_digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def issue_session(cursor, user, remember=False):
+    lifetime = 30 * 86400 if remember else 12 * 3600
+    token = secrets.token_hex(32)
+    cursor.execute("DELETE FROM auth_tokens WHERE expires_at <= now()")
+    previous = request.cookies.get(SESSION_COOKIE)
+    if previous:
+        cursor.execute("DELETE FROM auth_tokens WHERE token=%s", (session_digest(previous),))
+    cursor.execute(
+        "INSERT INTO auth_tokens (token, user_id, expires_at) "
+        "VALUES (%s, %s, now() + %s * interval '1 second')",
+        (session_digest(token), user["id"], lifetime),
+    )
+    response = jsonify(user=user)
+    response.set_cookie(
+        SESSION_COOKIE, token, max_age=lifetime if remember else None, path="/api",
+        httponly=True, samesite="Lax", secure=SECURE_COOKIES or request.is_secure,
+    )
+    return response
+
+
+def consume_auth_attempt(action, limit):
+    connection = db()
+    with connection, connection.cursor() as cursor:
+        cursor.execute(
+            "DELETE FROM auth_attempts WHERE window_start < now() - interval '1 day'"
+        )
+        cursor.execute(
+            """
+            INSERT INTO auth_attempts (action, client_ip, window_start, attempts)
+            VALUES (%s, %s, now(), 1)
+            ON CONFLICT (action, client_ip) DO UPDATE SET
+              window_start = CASE WHEN auth_attempts.window_start <= now() - %s * interval '1 second'
+                                  THEN now() ELSE auth_attempts.window_start END,
+              attempts = CASE WHEN auth_attempts.window_start <= now() - %s * interval '1 second'
+                              THEN 1 ELSE LEAST(auth_attempts.attempts + 1, %s) END
+            RETURNING attempts,
+                      greatest(1, ceil(extract(epoch from (window_start + %s * interval '1 second' - now()))))::int
+            """,
+            (action, request.remote_addr or "127.0.0.1", AUTH_WINDOW, AUTH_WINDOW, limit + 1, AUTH_WINDOW),
+        )
+        attempts, retry_after = cursor.fetchone()
+    if attempts > limit:
+        response, status = jresp({"error": "Muitas tentativas. Aguarde e tente novamente."}, 429)
+        response.headers["Retry-After"] = str(retry_after)
+        return response, status
+    return None
+
+
 def auth_user():
     """Retorna (user_row, None) ou (None, resposta_de_erro)."""
-    hdr = request.headers.get("Authorization", "")
-    token = hdr[7:].strip() if hdr.startswith("Bearer ") else ""
+    token = request.cookies.get(SESSION_COOKIE)
     if not token:
         return None, jresp({"error": "não autenticado"}, 401)
     with db().cursor() as cur:
         cur.execute(
-            "SELECT u.id, u.name, u.email, u.avatar, u.created_at "
-            "FROM auth_tokens t JOIN users u ON u.id=t.user_id WHERE t.token=%s",
-            (token,))
+            "SELECT u.id, u.name, u.email, u.avatar, u.created_at, u.study_goal, u.daily_goal "
+            "FROM auth_tokens t JOIN users u ON u.id=t.user_id WHERE t.token=%s AND t.expires_at > now()",
+            (session_digest(token),))
         row = cur.fetchone()
     if not row:
         return None, jresp({"error": "sessão inválida"}, 401)
@@ -100,6 +165,7 @@ def auth_user():
         "id": row[0], "name": row[1], "email": row[2],
         "avatar": row[3],
         "created_at": row[4].astimezone(timezone.utc).isoformat(),
+        "studyGoal": row[5], "dailyGoal": row[6],
     }, None
 
 
@@ -117,21 +183,39 @@ def state_columns(state: dict):
 
 
 # ------------------------------------------------------------------ rotas
-@app.get("/")
-def index():
-    """Quem abre o link cai direto na página de login."""
-    return send_file(LOGIN_PATH)
+@app.cli.command("init-db")
+def init_db():
+    """Inicializa as tabelas no banco configurado."""
+    connection = db()
+    with connection, connection.cursor() as cursor:
+        cursor.execute(SCHEMA_PATH.read_text(encoding="utf-8"))
+    print("Banco inicializado.")
 
 
 @app.get("/app")
-def app_page():
-    """A plataforma em si (o próprio front redireciona para / se não houver conta)."""
-    return send_file(HTML_PATH)
-
-
 @app.get("/adaptia.html")
-def legacy_html():
-    return redirect("/app")
+def legacy_app():
+    return redirect("/dashboard")
+
+
+@app.get("/login.html")
+def legacy_login():
+    return redirect("/login")
+
+
+@app.get("/favicon.svg")
+def favicon():
+    return send_from_directory(DIST_DIR, "favicon.svg")
+
+
+@app.get("/")
+@app.get("/<path:page>")
+def frontend(page=""):
+    if page == "api" or page.startswith("api/"):
+        abort(404)
+    if not (DIST_DIR / "index.html").is_file():
+        return "Frontend indisponível. Execute npm run build ou acesse o Vite.", 503
+    return send_from_directory(DIST_DIR, "index.html")
 
 
 @app.get("/api/ping")
@@ -141,7 +225,12 @@ def ping():
 
 @app.post("/api/register")
 def register():
+    limited = consume_auth_attempt("register", 10)
+    if limited:
+        return limited
     b = request.get_json(force=True, silent=True) or {}
+    if not isinstance(b, dict):
+        return jresp({"error": "Cadastro inválido."}, 400)
     name = str(b.get("name", "")).strip()
     email = str(b.get("email", "")).strip().lower()
     password = str(b.get("password", "") or "")
@@ -151,13 +240,15 @@ def register():
         return jresp({"error": "O nome deve ter entre 2 e 40 caracteres."}, 400)
     if not EMAIL_RE.match(email):
         return jresp({"error": "E-mail inválido."}, 400)
+    password_bytes = password.encode()
     if len(password) < 6:
         return jresp({"error": "A senha deve ter pelo menos 6 caracteres."}, 400)
+    if len(password_bytes) > 72:
+        return jresp({"error": "A senha excede o limite de 72 bytes."}, 400)
     if len(avatar) > 8:
         return jresp({"error": "Avatar inválido."}, 400)
 
-    pw_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
-    token = secrets.token_hex(32)
+    pw_hash = bcrypt.hashpw(password_bytes, bcrypt.gensalt()).decode()
     try:
         with db().cursor() as cur:
             cur.execute(
@@ -165,52 +256,61 @@ def register():
                 "VALUES (%s,%s,%s,%s) RETURNING id, created_at",
                 (name, email, pw_hash, avatar))
             uid, created = cur.fetchone()
-            cur.execute("INSERT INTO auth_tokens (token, user_id) VALUES (%s,%s)",
-                        (token, uid))
+            response = issue_session(cur, {
+                "id": uid, "name": name, "email": email, "avatar": avatar,
+                "created_at": created.astimezone(timezone.utc).isoformat(),
+                "studyGoal": "ENEM", "dailyGoal": 10,
+            })
         db().commit()
     except psycopg2.errors.UniqueViolation:
         db().rollback()
         return jresp({"error": "Este e-mail já está cadastrado. Tente entrar."}, 409)
 
-    return jresp({"token": token, "user": {
-        "name": name, "email": email, "avatar": avatar,
-        "created_at": created.astimezone(timezone.utc).isoformat()}})
+    return response
 
 
 @app.post("/api/login")
 def login():
+    limited = consume_auth_attempt("login", 20)
+    if limited:
+        return limited
     b = request.get_json(force=True, silent=True) or {}
+    if not isinstance(b, dict):
+        return jresp({"error": "Credenciais inválidas."}, 400)
     email = str(b.get("email", "")).strip().lower()
     password = str(b.get("password", "") or "")
 
     with db().cursor() as cur:
-        cur.execute("SELECT id, name, password_hash, avatar, created_at "
-                    "FROM users WHERE LOWER(email)=%s", (email,))
+        cur.execute("SELECT id, name, password_hash, avatar, created_at, study_goal, daily_goal "
+                    "FROM users WHERE LOWER(email)=%s FOR SHARE", (email,))
         row = cur.fetchone()
-    if not row or not bcrypt.checkpw(password.encode(), row[2].encode()):
+    password_bytes = password.encode()
+    if not row or len(password_bytes) > 72 or not bcrypt.checkpw(password_bytes, row[2].encode()):
         return jresp({"error": "E-mail ou senha incorretos."}, 401)
 
-    token = secrets.token_hex(32)
     with db().cursor() as cur:
-        cur.execute("INSERT INTO auth_tokens (token, user_id) VALUES (%s,%s)",
-                    (token, row[0]))
+        response = issue_session(cur, {
+            "id": row[0], "name": row[1], "email": email, "avatar": row[3],
+            "created_at": row[4].astimezone(timezone.utc).isoformat(),
+            "studyGoal": row[5], "dailyGoal": row[6],
+        }, remember=b.get("remember") is True)
     db().commit()
-    return jresp({"token": token, "user": {
-        "name": row[1], "email": email, "avatar": row[3],
-        "created_at": row[4].astimezone(timezone.utc).isoformat()}})
+    return response
 
 
 @app.post("/api/logout")
 def logout():
-    user, err = auth_user()
-    if err:
-        return err
-    hdr = request.headers.get("Authorization", "")
-    token = hdr[7:].strip()
-    with db().cursor() as cur:
-        cur.execute("DELETE FROM auth_tokens WHERE token=%s", (token,))
-    db().commit()
-    return jresp({"ok": True})
+    token = request.cookies.get(SESSION_COOKIE)
+    if token:
+        connection = db()
+        with connection, connection.cursor() as cur:
+            cur.execute("DELETE FROM auth_tokens WHERE token=%s", (session_digest(token),))
+    response = jsonify(ok=True)
+    response.delete_cookie(
+        SESSION_COOKIE, path="/api", httponly=True, samesite="Lax",
+        secure=SECURE_COOKIES or request.is_secure,
+    )
+    return response
 
 
 @app.get("/api/me")
@@ -226,19 +326,421 @@ def patch_profile():
     user, err = auth_user()
     if err:
         return err
-    b = request.get_json(force=True, silent=True) or {}
-    name = str(b.get("name", "")).strip()
-    avatar = str(b.get("avatar", "")).strip()
+    b = request.get_json(silent=True)
+    if not isinstance(b, dict):
+        return jresp({"error": "Perfil inválido."}, 400)
+    name = b.get("name", user["name"])
+    avatar = b.get("avatar", user["avatar"])
+    email = b.get("email", user["email"])
+    study_goal = b.get("studyGoal", user["studyGoal"])
+    daily_goal = b.get("dailyGoal", user["dailyGoal"])
+    if not all(isinstance(value, str) for value in (name, avatar, email, study_goal)):
+        return jresp({"error": "Perfil inválido."}, 400)
+    name, avatar, email = name.strip(), avatar.strip(), email.strip().lower()
     if not (2 <= len(name) <= 40):
         return jresp({"error": "O nome deve ter entre 2 e 40 caracteres."}, 400)
     if not (1 <= len(avatar) <= 8):
         return jresp({"error": "Avatar inválido."}, 400)
-    with db().cursor() as cur:
-        cur.execute("UPDATE users SET name=%s, avatar=%s WHERE id=%s",
-                    (name, avatar, user["id"]))
-    db().commit()
-    user.update(name=name, avatar=avatar)
+    if not (len(email) <= 254 and EMAIL_RE.fullmatch(email)):
+        return jresp({"error": "E-mail inválido."}, 400)
+    if study_goal not in ("ENEM", "SAT", "VESTIBULAR", "GERAL"):
+        return jresp({"error": "Selecione uma meta de estudo válida."}, 400)
+    if type(daily_goal) is not int or not 1 <= daily_goal <= 500:
+        return jresp({"error": "A meta diária deve ficar entre 1 e 500 questões."}, 400)
+    if "email" in b and email != user["email"]:
+        limited = consume_auth_attempt("profile-email", 10)
+        if limited:
+            return limited
+    connection = db()
+    try:
+        with connection, connection.cursor() as cur:
+            if "email" in b:
+                cur.execute("SELECT email, password_hash FROM users WHERE id=%s FOR UPDATE", (user["id"],))
+                row = cur.fetchone()
+                if not row or (email != row[0] and not password_matches(b.get("currentPassword"), row[1])):
+                    return jresp({"error": "Confirme sua senha atual para alterar o e-mail."}, 403)
+            cur.execute(
+                "UPDATE users SET name=COALESCE(%s, name), avatar=COALESCE(%s, avatar), "
+                "email=COALESCE(%s, email), study_goal=COALESCE(%s, study_goal), daily_goal=COALESCE(%s, daily_goal) "
+                "WHERE id=%s RETURNING name, avatar, email, study_goal, daily_goal",
+                (
+                    name if "name" in b else None, avatar if "avatar" in b else None,
+                    email if "email" in b else None, study_goal if "studyGoal" in b else None,
+                    daily_goal if "dailyGoal" in b else None, user["id"],
+                ),
+            )
+            row = cur.fetchone()
+            if not row:
+                return jresp({"error": "Conta indisponível."}, 401)
+    except psycopg2.errors.UniqueViolation:
+        return jresp({"error": "Este e-mail já está cadastrado."}, 409)
+    user.update(name=row[0], avatar=row[1], email=row[2], studyGoal=row[3], dailyGoal=row[4])
     return jresp({"ok": True, "user": user})
+
+
+def password_matches(password, password_hash):
+    if not isinstance(password, str) or len(password) > 72:
+        return False
+    encoded = password.encode()
+    return 0 < len(encoded) <= 72 and bcrypt.checkpw(encoded, password_hash.encode())
+
+
+def confirm_current_password(cursor, user_id, password):
+    cursor.execute("SELECT password_hash FROM users WHERE id=%s FOR UPDATE", (user_id,))
+    row = cursor.fetchone()
+    return row is not None and password_matches(password, row[0])
+
+
+@app.put("/api/account/password")
+def change_password():
+    user, err = auth_user()
+    if err:
+        return err
+    limited = consume_auth_attempt("change-password", 10)
+    if limited:
+        return limited
+    b = request.get_json(silent=True)
+    if not isinstance(b, dict):
+        return jresp({"error": "Senha inválida."}, 400)
+    password = b.get("newPassword")
+    if not isinstance(password, str) or not 6 <= len(password) <= 72 or len(password.encode()) > 72:
+        return jresp({"error": "Use pelo menos 6 caracteres, com até 72 bytes."}, 400)
+    connection = db()
+    with connection, connection.cursor() as cur:
+        if not confirm_current_password(cur, user["id"], b.get("currentPassword")):
+            return jresp({"error": "A senha atual está incorreta."}, 403)
+        cur.execute("UPDATE users SET password_hash=%s WHERE id=%s",
+                    (bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode(), user["id"]))
+        cur.execute("DELETE FROM auth_tokens WHERE user_id=%s AND token<>%s",
+                    (user["id"], session_digest(request.cookies[SESSION_COOKIE])))
+    return jresp({"ok": True})
+
+
+@app.delete("/api/account")
+def delete_account():
+    user, err = auth_user()
+    if err:
+        return err
+    limited = consume_auth_attempt("delete-account", 10)
+    if limited:
+        return limited
+    b = request.get_json(silent=True)
+    connection = db()
+    with connection, connection.cursor() as cur:
+        if not isinstance(b, dict) or not confirm_current_password(cur, user["id"], b.get("currentPassword")):
+            return jresp({"error": "A senha atual está incorreta."}, 403)
+        cur.execute("DELETE FROM users WHERE id=%s", (user["id"],))
+    response = jsonify(ok=True)
+    response.delete_cookie(
+        SESSION_COOKIE, path="/api", httponly=True, samesite="Lax",
+        secure=SECURE_COOKIES or request.is_secure,
+    )
+    return response
+
+
+ESSAY_COMPETENCIES = ("c1", "c2", "c3", "c4", "c5")
+ESSAY_FLAGS = ("anulado", "elementosGraficos", "temAssinatura", "fugaTema")
+ESSAY_DISQUALIFICATIONS = (
+    "fuga_tema", "elementos_graficos", "identificacao", "branco", "lingua_estrangeira", "muito_curto"
+)
+
+
+def essay_payload(result):
+    if not isinstance(result, dict):
+        return None
+    scores = result.get("competencias")
+    feedback = result.get("feedback")
+    total = result.get("total")
+    if not (
+        isinstance(result.get("texto"), str) and len(result["texto"]) <= 20_000
+        and isinstance(result.get("tema"), str) and 0 < len(result["tema"]) <= 500
+        and isinstance(scores, dict) and isinstance(feedback, dict)
+        and all(type(scores.get(key)) is int and 0 <= scores[key] <= 200 for key in ESSAY_COMPETENCIES)
+        and all(isinstance(feedback.get(key), str) and len(feedback[key]) <= 4_000 for key in ESSAY_COMPETENCIES)
+        and all(type(result.get(key)) is bool for key in ESSAY_FLAGS)
+        and all(type(result.get(key)) is int and 0 <= result[key] <= 20_001 for key in ("palavras", "linhas"))
+        and type(total) is int and total == (0 if result["anulado"] else sum(scores[key] for key in ESSAY_COMPETENCIES))
+    ):
+        return None
+    payload = {key: result[key] for key in ("texto", "tema", "total", "palavras", "linhas", *ESSAY_FLAGS)}
+    payload["competencias"] = {key: scores[key] for key in ESSAY_COMPETENCIES}
+    payload["feedback"] = {key: feedback[key] for key in ESSAY_COMPETENCIES}
+    if result["anulado"] and result.get("motivoAnulacao") in ESSAY_DISQUALIFICATIONS:
+        payload["motivoAnulacao"] = result["motivoAnulacao"]
+    return payload
+
+
+def format_essay(row):
+    essay_id, created_at, result = row
+    return {"id": str(essay_id), "date": created_at.astimezone(timezone.utc).isoformat(), "result": result}
+
+
+@app.get("/api/essays")
+def essay_history():
+    user, err = auth_user()
+    if err:
+        return err
+    with db().cursor() as cur:
+        cur.execute(
+            "SELECT essay_id, created_at, result FROM essay_results WHERE user_id=%s "
+            "ORDER BY created_at DESC, essay_id DESC LIMIT 50", (user["id"],),
+        )
+        essays = [format_essay(row) for row in cur]
+    return jresp({"essays": essays})
+
+
+@app.post("/api/essays")
+def save_essay():
+    user, err = auth_user()
+    if err:
+        return err
+    if request.content_length is not None and request.content_length > 300_000:
+        return jresp({"error": "A redação excede o limite de tamanho."}, 413)
+    b = request.get_json(silent=True)
+    if not isinstance(b, dict):
+        return jresp({"error": "Redação inválida."}, 400)
+    try:
+        essay_id = str(UUID(str(b.get("id"))))
+    except ValueError:
+        return jresp({"error": "Identificador de redação inválido."}, 400)
+    result = essay_payload(b.get("result"))
+    if result is None:
+        return jresp({"error": "Resultado de redação inválido."}, 400)
+    connection = db()
+    with connection, connection.cursor() as cur:
+        cur.execute(
+            "INSERT INTO essay_results (user_id, essay_id, result) VALUES (%s, %s, %s) "
+            "ON CONFLICT (user_id, essay_id) DO NOTHING",
+            (user["id"], essay_id, PgJson(result)),
+        )
+        cur.execute(
+            "SELECT essay_id, created_at, result FROM essay_results WHERE user_id=%s AND essay_id=%s",
+            (user["id"], essay_id),
+        )
+        essay = format_essay(cur.fetchone())
+    return jresp({"essay": essay})
+
+
+STUDY_SUBJECTS = {"mat", "fis", "qui", "bio", "lin", "hum", "enem", "sat"}
+
+
+def format_study_session(row):
+    session_id, completed_at, result = row
+    return {
+        **result,
+        "id": str(session_id),
+        "date": completed_at.astimezone(timezone.utc).isoformat(),
+    }
+
+
+def summarize_study_session(row):
+    session = format_study_session(row)
+    answers = session.pop("answers")
+    first = answers[0]
+    session_type = session["type"]
+    single_topic = all(
+        answer["subject"] == first["subject"] and answer["topic"] == first["topic"]
+        for answer in answers
+    )
+    if session_type in ("ENEM", "SAT"):
+        subject, topic = session_type.lower(), f"Simulado {session_type}"
+    else:
+        subject = first["subject"]
+        topic = first["topic"] if single_topic else (
+            "Revisão de questões" if session_type == "REVISÃO" else "Sessão de estudo"
+        )
+    return {
+        **session, "subject": subject, "topic": topic, "questions": len(answers),
+        "correct": sum(bool(answer["correct"]) for answer in answers),
+    }
+
+
+def get_study_overview(cursor, user_id):
+    cursor.execute(
+        """
+        SELECT answer->>'questionId', answer->>'subject', answer->>'topic',
+               (answer->>'difficulty')::int, (answer->>'options')::int,
+               count(*), count(*) FILTER (WHERE answer->'correct' = 'true'::jsonb),
+               max(completed_at)
+          FROM study_sessions
+          CROSS JOIN LATERAL jsonb_array_elements(result->'answers') AS answers(answer)
+         WHERE user_id = %s
+         GROUP BY 1, 2, 3, 4, 5
+        """,
+        (user_id,),
+    )
+    items = [{**dict(zip(("questionId", "subject", "topic", "difficulty", "options", "attempts", "correct"), row[:7])),
+              "date": row[7].isoformat()} for row in cursor]
+    cursor.execute(
+        """
+        SELECT answer, completed_at FROM (
+            SELECT DISTINCT ON (answer->>'bank', answer->>'questionId') answer, completed_at
+              FROM study_sessions
+              CROSS JOIN LATERAL jsonb_array_elements(result->'answers') WITH ORDINALITY AS answers(answer, position)
+             WHERE user_id = %s
+             ORDER BY answer->>'bank', answer->>'questionId', completed_at DESC, session_id DESC, position DESC
+        ) AS latest
+        WHERE answer->'correct' = 'false'::jsonb
+        ORDER BY completed_at DESC, answer->>'bank', answer->>'questionId'
+        """,
+        (user_id,),
+    )
+    mistakes = [{"answer": answer, "date": date.isoformat()} for answer, date in cursor]
+    cursor.execute(
+        "SELECT count(*), COALESCE(sum((result->>'seconds')::bigint), 0) FROM study_sessions WHERE user_id = %s",
+        (user_id,),
+    )
+    count, seconds = cursor.fetchone()
+    cursor.execute(
+        "SELECT session_id, completed_at, result FROM study_sessions WHERE user_id = %s "
+        "ORDER BY completed_at DESC, session_id DESC LIMIT 5",
+        (user_id,),
+    )
+    recent = [summarize_study_session(row) for row in cursor]
+    cursor.execute(
+        "SELECT session_id, completed_at, result FROM study_sessions "
+        "WHERE user_id = %s AND result->>'type' IN ('ENEM', 'SAT') "
+        "ORDER BY completed_at DESC, session_id DESC LIMIT 1",
+        (user_id,),
+    )
+    latest = cursor.fetchone()
+    return {
+        "items": items, "mistakes": mistakes, "recent": recent,
+        "latestExam": summarize_study_session(latest) if latest else None,
+        "count": count, "seconds": int(seconds),
+    }
+
+
+@app.get("/api/study-sessions")
+def list_study_sessions():
+    user, error = auth_user()
+    if error:
+        return error
+    periods = {"7d": "7 days", "30d": "30 days", "90d": "90 days", "1a": "1 year", "Tudo": None}
+    period = request.args.get("period", "Tudo")
+    if period not in periods:
+        return jresp({"error": "Período inválido."}, 400)
+    try:
+        limit = int(request.args.get("limit", 20))
+        if not 1 <= limit <= 50:
+            raise ValueError
+        cursor = request.args.get("cursor")
+        if cursor:
+            date, session_id = cursor.split("|", 1)
+            date = datetime.fromisoformat(date)
+            if date.tzinfo is None:
+                raise ValueError
+            session_id = str(UUID(session_id))
+    except (ValueError, OverflowError):
+        return jresp({"error": "Paginação inválida."}, 400)
+
+    conditions = ["user_id = %s"]
+    params = [user["id"]]
+    if periods[period]:
+        conditions.append("completed_at >= now() - %s::interval")
+        params.append(periods[period])
+    if request.args.get("exams") == "1":
+        conditions.append("result->>'type' IN ('ENEM', 'SAT')")
+    if cursor:
+        conditions.append("(completed_at, session_id) < (%s, %s)")
+        params.extend((date, session_id))
+    params.append(limit + 1)
+    with db().cursor() as cur:
+        cur.execute(
+            "SELECT session_id, completed_at, result FROM study_sessions WHERE "
+            + " AND ".join(conditions) + " ORDER BY completed_at DESC, session_id DESC LIMIT %s",
+            params,
+        )
+        rows = cur.fetchall()
+    sessions = [summarize_study_session(row) for row in rows[:limit]]
+    last = sessions[-1] if len(rows) > limit else None
+    return jresp({"sessions": sessions, "nextCursor": f"{last['date']}|{last['id']}" if last else None})
+
+
+def valid_study_answer(answer):
+    return (
+        isinstance(answer, dict)
+        and all(
+            isinstance(answer.get(key), str) and 0 < len(answer[key]) <= 200
+            for key in ("questionId", "bank", "subject", "topic")
+        )
+        and answer["bank"] in STUDY_SUBJECTS
+        and answer["subject"] in STUDY_SUBJECTS
+        and type(answer.get("difficulty")) is int and 1 <= answer["difficulty"] <= 3
+        and type(answer.get("options")) is int and 2 <= answer["options"] <= 20
+        and type(answer.get("selected")) is int and 0 <= answer["selected"] < answer["options"]
+        and type(answer.get("correct")) is bool
+    )
+
+
+@app.post("/api/study-sessions")
+def save_study_session():
+    user, error = auth_user()
+    if error:
+        return error
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or len(request.get_data()) > 512_000:
+        return jresp({"error": "Sessão de estudo inválida."}, 400)
+    if "accountId" in body and body["accountId"] != str(user["id"]):
+        return jresp({"error": "Entre novamente na conta que realizou a sessão."}, 409)
+    try:
+        session_id = str(UUID(str(body.get("id"))))
+    except ValueError:
+        return jresp({"error": "Identificador de sessão inválido."}, 400)
+
+    answers = body.get("answers")
+    seconds = body.get("seconds")
+    session_type = body.get("type")
+    scale = body.get("scaleScore")
+    sections = body.get("sectionScores")
+    if (
+        session_type not in ("ESTUDO", "REVISÃO", "ENEM", "SAT")
+        or type(seconds) is not int or not 0 <= seconds <= 86_400
+        or not isinstance(answers, list) or not 1 <= len(answers) <= 300
+        or not all(valid_study_answer(answer) for answer in answers)
+        or (scale is not None and (type(scale) is not int or not 0 <= scale <= 1600))
+        or not isinstance(sections, dict) or len(sections) > 6
+        or any(key not in ("LC", "CH", "CN", "MT", "RW", "MA")
+               or type(score) is not int or not 0 <= score <= 1000 for key, score in sections.items())
+    ):
+        return jresp({"error": "Respostas ou resultado da sessão inválidos."}, 400)
+
+    connection = db()
+    with connection, connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT session_id, completed_at, result FROM study_sessions "
+            "WHERE user_id=%s AND session_id=%s",
+            (user["id"], session_id),
+        )
+        row = cursor.fetchone()
+        if row is None:
+            try:
+                checked_answers, verified = verify_answers(answers, session_type)
+            except ValueError as error:
+                return jresp({"error": str(error)}, 400)
+            except OSError:
+                return jresp({"error": "Gabarito temporariamente indisponível. Tente novamente."}, 503)
+            result = {
+                "type": session_type, "seconds": seconds, "scaleScore": scale, "sectionScores": sections,
+                "answers": checked_answers, "verified": verified,
+            }
+            cursor.execute(
+                "INSERT INTO study_sessions (user_id, session_id, result) VALUES (%s, %s, %s) "
+                "ON CONFLICT (user_id, session_id) DO NOTHING RETURNING session_id, completed_at, result",
+                (user["id"], session_id, PgJson(result)),
+            )
+            row = cursor.fetchone()
+            if row is not None and verified:
+                record_session(cursor, user["id"], row[1], session_type, checked_answers)
+            if row is None:
+                cursor.execute(
+                    "SELECT session_id, completed_at, result FROM study_sessions WHERE user_id=%s AND session_id=%s",
+                    (user["id"], session_id),
+                )
+                row = cursor.fetchone()
+        saved = format_study_session(row)
+        competition = competition_progress(cursor, user["id"])
+    return jresp({"session": saved, "competition": competition})
 
 
 @app.get("/api/state")
@@ -249,7 +751,19 @@ def get_state():
     with db().cursor() as cur:
         cur.execute("SELECT state FROM user_states WHERE user_id=%s", (user["id"],))
         row = cur.fetchone()
-    return jresp({"state": row[0] if row else None,
+        if request.args.get("overview") == "1":
+            return jresp({
+                "state": row[0] if row else None,
+                "studyOverview": get_study_overview(cur, user["id"]),
+                "competition": competition_progress(cur, user["id"]),
+            })
+        cur.execute(
+            "SELECT session_id, completed_at, result FROM study_sessions "
+            "WHERE user_id=%s ORDER BY completed_at DESC, session_id DESC",
+            (user["id"],),
+        )
+        sessions = [format_study_session(session) for session in cur]
+    return jresp({"state": row[0] if row else None, "studySessions": sessions,
                   "user": {"name": user["name"], "avatar": user["avatar"]}})
 
 
@@ -282,33 +796,20 @@ def put_state():
 
 @app.get("/api/ranking")
 def ranking():
-    user, _err = auth_user()  # opcional: sem token não marca "você"
+    user, err = auth_user()
+    if err:
+        return err
     with db().cursor() as cur:
-        cur.execute(
-            "SELECT u.name, u.avatar, s.xp, s.level, s.streak, s.questions, s.correct, s.updated_at "
-            "FROM user_states s JOIN users u ON u.id=s.user_id "
-            "ORDER BY s.xp DESC, s.questions DESC LIMIT 50")
-        rows = cur.fetchall()
-        cur.execute("SELECT COUNT(*) FROM user_states")
-        total = cur.fetchone()[0]
-    rk = []
-    for i, (name, avatar, xp, level, streak, questions, correct, updated) in enumerate(rows, 1):
-        rk.append({
-            "pos": i, "name": name, "avatar": avatar, "xp": xp,
-            "level": level, "streak": streak, "questions": questions,
-            "accuracy": round(100 * correct / questions) if questions else 0,
-        })
-    me_pos = None
-    if user:
-        with db().cursor() as cur:
-            cur.execute(
-                "SELECT 1 + COUNT(*) FROM user_states s WHERE s.xp > ("
-                " SELECT xp FROM user_states WHERE user_id=%s)",
-                (user["id"],))
-            found = cur.fetchone()
-            me_pos = found[0] if found else None
-    return jresp({"ranking": rk, "total": total, "me_pos": me_pos,
-                  "me_name": user["name"] if user else None})
+        return jresp(leaderboard(cur, user["id"]))
+
+
+@app.get("/api/competition")
+def get_competition():
+    user, err = auth_user()
+    if err:
+        return err
+    with db().cursor() as cur:
+        return jresp({"competition": competition_progress(cur, user["id"])})
 
 
 # ------------------------------------------------------------------ go!

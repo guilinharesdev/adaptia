@@ -1,0 +1,49 @@
+{
+  "name": "adaptia",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "question-keys": "node scripts/generate-question-keys.mjs",
+    "predev": "npm run question-keys",
+    "dev": "vite",
+    "build": "tsc && npm run question-keys && vite build",
+    "preview": "vite preview",
+    "test": "npm run build && python -B tests/run_e2e.py"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/guilinharesdev/adaptia.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/guilinharesdev/adaptia/issues"
+  },
+  "homepage": "https://github.com/guilinharesdev/adaptia#readme",
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.15",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@types/react-router-dom": "^5.3.3",
+    "@vitejs/plugin-react": "^4.7.0",
+    "autoprefixer": "^10.7.1",
+    "clsx": "^2.1.1",
+    "gsap": "^3.15.1",
+    "lucide-react": "^1.90.0",
+    "postcss": "^8.5.35",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-hook-form": "^7.93.0",
+    "react-router-dom": "^7.18.7",
+    "tailwind-merge": "^2.6.2",
+    "tailwindcss": "^3.4.19",
+    "vite": "^5.4.21",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@rollup/plugin-typescript": "^12.4.0",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,237 @@
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from urllib.parse import urlencode
+from concurrent.futures import ThreadPoolExecutor
+from http.cookies import SimpleCookie
+from pathlib import Path
+from uuid import uuid4
+
+
+def request_api(base, path, method='GET', data=None, token=None, csrf=True):
+    headers = {'Content-Type': 'application/json'}
+    if csrf:
+        headers['X-AdaptIA-Request'] = '1'
+    if token:
+        headers['Cookie'] = 'adaptia_session=' + token
+    request = urllib.request.Request(base + path, method=method, headers=headers, data=json.dumps(data).encode() if data is not None else None)
+    try:
+        response = urllib.request.urlopen(request, timeout=10)
+    except urllib.error.HTTPError as error:
+        response = error
+    with response:
+        result = json.load(response)
+        if response.status == 429:
+            assert 0 < int(response.headers['Retry-After']) <= 900
+        cookie = SimpleCookie(response.headers.get('Set-Cookie', '')).get('adaptia_session')
+        if cookie and cookie.value:
+            assert cookie['httponly'] and cookie['samesite'] == 'Lax' and cookie['path'] == '/api'
+            assert 'token' not in result
+            result['session_cookie'] = cookie.value
+        return response.status, result
+
+
+def verify_api(base):
+    credentials = {'email': 'api-etapa2@example.invalid', 'password': 'SenhaDeTeste123'}
+    account = {'name': 'Teste API', **credentials}
+    status, registration = request_api(base, '/api/register', 'POST', account)
+    assert status == 200
+    assert request_api(base, '/api/register', 'POST', account)[0] == 409
+    assert request_api(base, '/api/login', 'POST', credentials, csrf=False)[0] == 403
+    assert request_api(base, '/api/login', 'POST', {**credentials, 'password': 'SenhaErrada'})[0] == 401
+    status, login = request_api(base, '/api/login', 'POST', credentials)
+    assert status == 200
+    assert login['user']['id'] == registration['user']['id']
+    token = login['session_cookie']
+    assert request_api(base, '/api/me')[0] == 401
+    assert request_api(base, '/api/me', token=token)[1]['user']['id'] == login['user']['id']
+    other_status, other_account = request_api(base, '/api/register', 'POST', {**account, 'email': 'outro@example.invalid'})
+    assert other_status == 200
+    assert request_api(base, '/api/state', token=token)[1]['studySessions'] == []
+    result = {
+        'id': str(uuid4()), 'type': 'ESTUDO', 'seconds': 50, 'scaleScore': None,
+        'sectionScores': {},
+        'answers': [{
+            'questionId': 'MAT-001', 'bank': 'mat', 'subject': 'mat', 'topic': 'Porcentagem',
+            'selected': 1, 'correct': False, 'difficulty': 2, 'options': 5,
+        }],
+    }
+    assert request_api(base, '/api/study-sessions', 'POST', result)[0] == 401
+    assert request_api(base, '/api/study-sessions', 'POST', {**result, 'answers': []}, token)[0] == 400
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        saves = list(pool.map(lambda _: request_api(base, '/api/study-sessions', 'POST', result, token), range(2)))
+    assert saves[0] == saves[1] and saves[0][0] == 200
+    assert saves[0][1]['session']['answers'][0]['correct'] is True
+    assert request_api(base, '/api/state', token=token)[1]['studySessions'] == [saves[0][1]['session']]
+    other_token = other_account['session_cookie']
+    assert request_api(base, '/api/state', token=other_token)[1]['studySessions'] == []
+    assert request_api(base, '/api/ranking')[0] == 401
+    status, leaderboard = request_api(base, '/api/ranking', token=token)
+    assert status == 200
+    assert [(entry['name'], entry['xp'], entry['isMe']) for entry in leaderboard['ranking']] == [
+        (account['name'], 12, True),
+    ]
+    replay = {**result, 'id': str(uuid4())}
+    assert request_api(base, '/api/study-sessions', 'POST', replay, token)[0] == 200
+    ranking = request_api(base, '/api/ranking', token=token)[1]['ranking']
+    assert ranking[0]['xp'] == 12
+    status, first_page = request_api(base, '/api/study-sessions?limit=1', token=token)
+    assert status == 200 and first_page['nextCursor']
+    next_query = urlencode({'limit': 1, 'cursor': first_page['nextCursor']})
+    status, second_page = request_api(base, f'/api/study-sessions?{next_query}', token=token)
+    assert status == 200
+    assert [row['id'] for row in first_page['sessions'] + second_page['sessions']] == [replay['id'], result['id']]
+    assert second_page['nextCursor'] is None
+    verify_account_tools(base, credentials, token, other_token)
+    assert request_api(base, '/api/logout', 'POST', token=token, csrf=False)[0] == 403
+    assert request_api(base, '/api/logout', 'POST', token=token)[0] == 200
+    assert request_api(base, '/api/me', token=token)[0] == 401
+    print('API: autenticação, revogação, isolamento por conta e reenvio sem duplicatas verificados.', flush=True)
+
+
+def verify_account_tools(base, credentials, token, other_token):
+    update = {'name': 'Perfil atualizado', 'avatar': 'PA', 'studyGoal': 'ENEM', 'dailyGoal': 20}
+    assert request_api(base, '/api/profile', 'PATCH', update, other_token)[0] == 200
+    _, profile = request_api(base, '/api/me', token=other_token)
+    assert profile['user']['name'] == update['name']
+    assert profile['user']['avatar'] == update['avatar']
+
+    grades = {f'c{i}': 120 for i in range(1, 6)}
+    essay = {
+        'id': str(uuid4()),
+        'result': {
+            'texto': 'Texto de teste sobre educação e oportunidades.',
+            'tema': 'Educação e oportunidades',
+            'total': sum(grades.values()),
+            'competencias': grades,
+            'anulado': False,
+            'feedback': {key: 'Feedback de teste.' for key in grades},
+            'palavras': 7,
+            'linhas': 1,
+            'elementosGraficos': False,
+            'temAssinatura': False,
+            'fugaTema': False,
+        },
+    }
+    status, saved = request_api(base, '/api/essays', 'POST', essay, other_token)
+    assert status in (200, 201)
+    assert request_api(base, '/api/essays', token=other_token)[1]['essays'] == [saved['essay']]
+    assert request_api(base, '/api/essays', token=token)[1]['essays'] == []
+
+    old_login = {**credentials, 'email': 'outro@example.invalid'}
+    status, old_session = request_api(base, '/api/login', 'POST', old_login)
+    assert status == 200
+    change = {'currentPassword': credentials['password'], 'newPassword': 'NovaSenhaDeTeste456'}
+    status, changed = request_api(base, '/api/account/password', 'PUT', change, other_token)
+    assert status == 200
+    assert request_api(base, '/api/me', token=old_session['session_cookie'])[0] == 401
+    assert request_api(base, '/api/login', 'POST', old_login)[0] == 401
+    delete_token = changed.get('session_cookie', other_token)
+    assert request_api(base, '/api/account', 'DELETE', {'currentPassword': 'incorreta'}, delete_token)[0] in (400, 401, 403)
+    assert request_api(base, '/api/account', 'DELETE', {'currentPassword': change['newPassword']}, delete_token)[0] == 200
+    assert request_api(base, '/api/me', token=delete_token)[0] == 401
+    assert request_api(base, '/api/login', 'POST', {**old_login, 'password': change['newPassword']})[0] == 401
+    print('API: perfil, redações por conta, troca de senha e exclusão conferidos.', flush=True)
+
+
+def verify_session_expiration(backend, env):
+    script = """
+from server import SESSION_COOKIE, app, db, session_digest
+
+with app.test_client() as client:
+    response = client.post(
+        '/api/register', base_url='https://localhost',
+        headers={'X-AdaptIA-Request': '1'},
+        json={'name': 'Teste expiração', 'email': 'expiracao@example.invalid', 'password': 'SenhaDeTeste123'},
+    )
+    assert response.status_code == 200
+    cookie = client.get_cookie(SESSION_COOKIE, domain='localhost', path='/api')
+    assert cookie and cookie.secure and cookie.http_only
+    assert client.get('/api/me', base_url='https://localhost').status_code == 200
+    connection = db()
+    with connection, connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE auth_tokens SET expires_at = now() - interval '1 second' WHERE token = %s",
+            (session_digest(cookie.value),),
+        )
+        assert cursor.rowcount == 1
+    assert client.get('/api/me', base_url='https://localhost').status_code == 401
+"""
+    subprocess.run([sys.executable, '-c', script], cwd=backend, env=env, check=True)
+    print('API: cookie seguro sob HTTPS e rejeição após expiração confirmados.', flush=True)
+
+
+def main():
+    root = Path(__file__).resolve().parents[1]
+    browser = os.environ.get('CHROME_BIN') or shutil.which('google-chrome') or shutil.which('chromium')
+    if not browser:
+        sys.exit('Instale o Chrome ou Chromium ou defina CHROME_BIN.')
+    if not (root / 'dist/index.html').is_file():
+        sys.exit('Execute npm run build antes dos testes.')
+    with tempfile.TemporaryDirectory(prefix='adaptia-e2e-') as temp:
+        directory = Path(temp)
+        backend = directory / 'adaptia_server'
+        backend.mkdir()
+        for name in ('server.py', 'schema.sql', 'competition.py', 'question_keys.json'):
+            shutil.copyfile(root / 'adaptia_server' / name, backend / name)
+        (directory / 'dist').symlink_to(root / 'dist', target_is_directory=True)
+        env = {
+            key: value for key, value in os.environ.items()
+            if key not in {'DATABASE_URL', 'ADAPTIA_SECURE_COOKIES', 'ADAPTIA_TRUSTED_PROXIES'}
+        }
+        subprocess.run([sys.executable, '-m', 'flask', '--app', 'server', 'init-db'], cwd=backend, env=env, check=True)
+        with socket.socket() as listener:
+            listener.bind(('127.0.0.1', 0))
+            chrome_port = listener.getsockname()[1]
+        with (directory / 'flask.log').open('w+') as flask_log, (directory / 'chrome.log').open('w+') as chrome_log:
+            server = subprocess.Popen([sys.executable, '-m', 'flask', '--app', 'server', 'run', '--port', '0'], cwd=backend, env=env, stdout=flask_log, stderr=subprocess.STDOUT)
+            chrome = subprocess.Popen([browser, '--headless', '--disable-background-networking', '--disable-gpu', '--disable-dev-shm-usage', '--no-first-run', '--remote-debugging-address=127.0.0.1', f'--remote-debugging-port={chrome_port}', f'--user-data-dir={directory / "chrome"}', 'about:blank'], stdout=chrome_log, stderr=subprocess.STDOUT)
+            try:
+                for _ in range(100):
+                    flask_log.seek(0)
+                    address = re.search(r'Running on (http://127\.0\.0\.1:\d+)', flask_log.read())
+                    if address:
+                        break
+                    if server.poll() is not None:
+                        raise RuntimeError('Flask encerrou antes de iniciar.')
+                    time.sleep(.1)
+                else:
+                    raise RuntimeError('Flask não iniciou a tempo.')
+
+                base = address[1]
+                verify_api(base)
+                subprocess.run(
+                    ['node', str(root / 'tests/browser.cjs'), base, f'http://127.0.0.1:{chrome_port}'],
+                    check=True,
+                    timeout=180,
+                )
+                for _ in range(20):
+                    status, _ = request_api(base, '/api/login', 'POST', {'email': 'limite@example.invalid'})
+                    if status == 429:
+                        break
+                    assert status == 401
+                assert status == 429
+                print('API: limite de tentativas confirmado.', flush=True)
+                verify_session_expiration(backend, env)
+            except Exception:
+                flask_log.seek(0)
+                chrome_log.seek(0)
+                print(flask_log.read()[-6000:])
+                print(chrome_log.read()[-2000:])
+                raise
+            finally:
+                for process in (chrome, server):
+                    if process.poll() is None:
+                        process.terminate()
+                    process.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,17 @@
+.git
+.github
+.gitignore
+.env
+.env.*
+!.env.example
+node_modules
+dist
+__pycache__
+*.py[cod]
+.venv
+venv_iris
+adaptia_server/pgdata
+tests
+check_*.js
+extract-questions.js
+fix-*.js
