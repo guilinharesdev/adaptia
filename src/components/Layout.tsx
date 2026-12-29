@@ -23,6 +23,7 @@ import {
   Moon,
   Settings,
   Bell,
+  Shield,
 } from 'lucide-react'
 import { useState, useEffect, useCallback } from 'react'
 import { Button } from './ui/Button'
@@ -37,6 +38,7 @@ const NAV_ITEMS = [
   { path: '/simulados', label: 'Simulados', icon: Target, shortcut: 'S' },
   { path: '/ranking', label: 'Ranking', icon: Trophy, shortcut: 'K' },
   { path: '/perfil', label: 'Perfil', icon: User, shortcut: 'P' },
+  { path: '/admin', label: 'Administração', icon: Shield, shortcut: '' },
 ] as const
 
 export function Layout() {
@@ -129,7 +131,7 @@ export function Layout() {
 
           {/* Navigation */}
           <nav className="flex-1 p-4 space-y-1 overflow-y-auto" role="navigation" aria-label="Menu principal">
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.filter(item => item.path !== '/admin' || user?.isAdmin).map((item) => {
               const isActive = location.pathname === item.path
               const Icon = item.icon
               return (
@@ -151,9 +153,9 @@ export function Layout() {
                   {isActive && (
                     <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-accent-blue rounded-r-full" />
                   )}
-                  <kbd className="ml-auto text-ui-xs text-text-subtle opacity-0 group-hover:opacity-100 transition-opacity px-1.5 py-0.5 rounded bg-bg-soft">
+                  {item.shortcut && <kbd className="ml-auto text-ui-xs text-text-subtle opacity-0 group-hover:opacity-100 transition-opacity px-1.5 py-0.5 rounded bg-bg-soft">
                     {item.shortcut}
-                  </kbd>
+                  </kbd>}
                 </NavLink>
               )
             })}

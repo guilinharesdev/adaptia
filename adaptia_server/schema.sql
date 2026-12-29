@@ -15,6 +15,11 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS study_goal TEXT NOT NULL DEFAULT 'ENE
 ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_goal INTEGER NOT NULL DEFAULT 10;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS verified_email TEXT;
 
+CREATE TABLE IF NOT EXISTS admin_accounts (
+  user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  granted_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS account_links (
   user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   purpose TEXT NOT NULL,
@@ -109,4 +114,22 @@ CREATE TABLE IF NOT EXISTS competition_medals (
   medal_id  TEXT NOT NULL,
   earned_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, medal_id)
+);
+
+CREATE TABLE IF NOT EXISTS competition_daily_xp (
+  user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day       DATE NOT NULL,
+  xp        BIGINT NOT NULL,
+  questions BIGINT NOT NULL,
+  correct   BIGINT NOT NULL,
+  PRIMARY KEY (user_id, day)
+);
+CREATE INDEX IF NOT EXISTS idx_competition_daily_period ON competition_daily_xp (day);
+
+CREATE TABLE IF NOT EXISTS competition_season_answers (
+  season DATE NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  bank TEXT NOT NULL,
+  question_id TEXT NOT NULL,
+  PRIMARY KEY (season, user_id, bank, question_id)
 );

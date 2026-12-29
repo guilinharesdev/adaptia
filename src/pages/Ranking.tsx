@@ -1,15 +1,21 @@
 import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Trophy } from 'lucide-react'
 import { fetchLeaderboard, useAuth } from '../hooks/useAuth'
-import type { Leaderboard } from '../lib/competition'
+import type { Leaderboard, RankingPeriod } from '../lib/competition'
 import { generateRanking } from '../lib/user-data'
 import { Avatar } from '../components/ui/Avatar'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { cn } from '../lib/utils'
+import { SeasonRanking } from '../components/SeasonRanking'
 
 const PAGE_SIZE = 10
+const PERIODS: Array<{ value: RankingPeriod; label: string }> = [
+  { value: 'all', label: 'Geral' },
+  { value: 'week', label: 'Esta semana' },
+  { value: 'month', label: 'Este mês' },
+]
 
 export function Ranking() {
   const { user, isDemo } = useAuth()
@@ -17,17 +23,18 @@ export function Ranking() {
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [page, setPage] = useState(1)
+  const [period, setPeriod] = useState<RankingPeriod>('all')
 
   useEffect(() => {
     if (isDemo) return
     let active = true
-    fetchLeaderboard()
+    fetchLeaderboard(period)
       .then(result => { if (active) setLeaderboard(result) })
       .catch((error: unknown) => {
         if (active) setError(error instanceof Error ? error.message : 'Ranking temporariamente indisponível.')
       })
     return () => { active = false }
-  }, [isDemo, user?.id, attempt])
+  }, [isDemo, user?.id, attempt, period])
 
   const demoEntries = isDemo ? generateRanking(user).map(entry => ({ ...entry, pos: entry.rank })) : []
   const entries = isDemo ? demoEntries : leaderboard?.ranking ?? []
@@ -35,6 +42,8 @@ export function Ranking() {
   const total = isDemo ? entries.length : leaderboard?.total
   const pageCount = Math.max(1, Math.ceil(entries.length / PAGE_SIZE))
   const pageEntries = entries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const history = leaderboard?.xpHistory ?? []
+  const maxXp = Math.max(1, ...history.map(day => day.xp))
 
   function retry() {
     setError('')
@@ -46,9 +55,49 @@ export function Ranking() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="font-display text-display-lg text-text">Ranking global</h1>
+        <h1 className="font-display text-display-lg text-text">Ranking</h1>
         <p className="text-text-muted mt-2">Ganhe 2 XP por questão distinta respondida e 10 XP no primeiro acerto.</p>
       </header>
+
+      {!isDemo && <SeasonRanking key={user?.id} accountId={user?.id} />}
+
+      {!isDemo && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Período do ranking">
+          {PERIODS.map(({ value, label }) => (
+            <Button key={value} variant={period === value ? 'primary' : 'secondary'}
+              aria-pressed={period === value} onClick={() => {
+                if (period === value) return
+                setError('')
+                setLeaderboard(null)
+                setPage(1)
+                setPeriod(value)
+              }}>{label}</Button>
+          ))}
+        </div>
+      )}
+
+      {!isDemo && history.length > 0 && (
+        <Card variant="elevated" padding="lg" className="space-y-3">
+          <h2 className="text-lg font-semibold">Seu XP nos últimos 7 dias</h2>
+          {user?.competition && (
+            <p className="text-sm text-text-muted">
+              Sequência atual de {user.competition.streak} dias · Recorde de {user.competition.bestStreak} dias
+            </p>
+          )}
+          <ul className="grid grid-cols-7 gap-1 sm:gap-3">
+            {history.map(day => (
+              <li key={day.date} className="min-w-0 text-center text-xs">
+                <div className="flex h-16 items-end justify-center" aria-hidden="true">
+                  <div className="w-2/3 max-w-10 rounded-t bg-accent-blue" style={{ height: `${day.xp / maxXp * 100}%` }} />
+                </div>
+                <p className="mt-1 tabular-nums">{day.xp.toLocaleString('pt-BR')} XP</p>
+                <time className="text-text-muted" dateTime={day.date}>{day.date.slice(5).split('-').reverse().join('/')}</time>
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-text-muted">Horário UTC · XP por dia registrado a partir desta atualização.</p>
+        </Card>
+      )}
 
       {position && (
         <Card variant="gradient-border" padding="lg" className="flex items-center gap-4">
@@ -62,6 +111,7 @@ export function Ranking() {
 
       <Card variant="elevated" padding="lg" className="space-y-4">
         <h2 className="font-display text-display-sm text-text">Classificação</h2>
+        {period !== 'all' && <p className="text-sm text-text-muted">Semana começa na segunda-feira. Os períodos usam UTC.</p>}
         {error ? (
           <div className="space-y-3">
             <p role="alert" className="text-red-500">{error}</p>

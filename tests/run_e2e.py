@@ -39,6 +39,7 @@ def request_api(base, path, method='GET', data=None, token=None, csrf=True):
 
 
 def verify_api(base):
+    assert request_api(base, '/api/admin/overview')[0] == 401
     credentials = {'email': 'api-etapa2@example.invalid', 'password': 'SenhaDeTeste123'}
     account = {'name': 'Teste API', **credentials}
     status, registration = request_api(base, '/api/register', 'POST', account)
@@ -50,6 +51,7 @@ def verify_api(base):
     assert status == 200
     assert login['user']['id'] == registration['user']['id']
     token = login['session_cookie']
+    assert request_api(base, '/api/admin/overview', token=token)[0] == 403
     assert request_api(base, '/api/me')[0] == 401
     assert request_api(base, '/api/me', token=token)[1]['user']['id'] == login['user']['id']
     other_status, other_account = request_api(base, '/api/register', 'POST', {**account, 'email': 'outro@example.invalid'})
@@ -82,6 +84,27 @@ def verify_api(base):
     assert request_api(base, '/api/study-sessions', 'POST', replay, token)[0] == 200
     ranking = request_api(base, '/api/ranking', token=token)[1]['ranking']
     assert ranking[0]['xp'] == 12
+    status, season = request_api(base, '/api/ranking/seasons', token=token)
+    assert status == 200 and season['season'] == season['currentSeason']
+    assert season['me_pos'] == season['total'] == 1
+    assert season['ranking'][0]['points'] == 10 and season['ranking'][0]['correct'] == 1
+    _, other_season = request_api(base, '/api/ranking/seasons', token=other_token)
+    assert other_season['me_pos'] is None
+    _, archive = request_api(base, '/api/ranking/seasons?month=2000-01', token=token)
+    assert archive['ranking'] == [] and archive['season'] == '2000-01'
+    for period in ('week', 'month'):
+        status, board = request_api(base, f'/api/ranking?period={period}', token=token)
+        assert status == 200 and board['total'] == board['me_pos'] == 1
+        assert board['ranking'][0]['xp'] == 12
+        assert board['ranking'][0]['questions'] == 2
+        assert len(board['xpHistory']) == 7 and sum(day['xp'] for day in board['xpHistory']) == 12
+    status, other_board = request_api(base, '/api/ranking?period=week', token=other_token)
+    assert status == 200 and other_board['me_pos'] is None
+    assert sum(day['xp'] for day in other_board['xpHistory']) == 0
+    assert request_api(base, '/api/ranking?period=unknown', token=token)[0] == 400
+    _, competitive = request_api(base, '/api/competition', token=token)
+    medals = {medal['id']: medal for medal in competitive['competition']['medals']}
+    assert medals['subject-mat']['progress'] == 1 and not medals['subject-mat']['earned']
     overview = request_api(base, '/api/state?overview=1', token=token)[1]['studyOverview']
     assert sum(overview['dailyQuestions'].values()) == 2
     assert request_api(base, '/api/state?overview=1', token=other_token)[1]['studyOverview']['dailyQuestions'] == {}
@@ -201,6 +224,87 @@ def verify_static_assets(base):
     print('HTTP: cache de arquivos versionados, Brotli, gzip e fallback verificados.', flush=True)
 
 
+def verify_season_rollover(backend, env):
+    script = """
+from datetime import datetime, timedelta, timezone
+from datetime import date
+from uuid import uuid4
+from psycopg2.extras import Json
+from server import app, db, record_session, season_leaderboard
+from competition import season_mission
+
+now = datetime.now(timezone.utc)
+current = now.date().replace(day=1)
+previous = (current - timedelta(days=1)).replace(day=1)
+before = datetime.combine(previous, datetime.min.time(), tzinfo=timezone.utc)
+answers = [{"bank": "mat", "questionId": "MAT-001", "correct": True}]
+with app.app_context():
+    connection = db()
+    with connection, connection.cursor() as cursor:
+        cursor.execute("INSERT INTO users (name,email,password_hash) VALUES (%s,%s,%s) RETURNING id",
+                       ("Teste virada", "virada@example.invalid", "unused"))
+        user, = cursor.fetchone()
+        record_session(cursor, user, before, "ESTUDO", answers)
+        assert season_leaderboard(cursor, user, current, current)["me_pos"] is None
+        record_session(cursor, user, now, "ESTUDO", answers)
+        record_session(cursor, user, now, "ESTUDO", answers)
+        for month in (previous, current):
+            board = season_leaderboard(cursor, user, month, current)
+            assert any(row["isMe"] and row["points"] == 10 for row in board["ranking"])
+        cursor.execute("SELECT xp FROM competition_progress WHERE user_id=%s", (user,))
+        assert cursor.fetchone()[0] == 12
+        for month in range(1, 13):
+            chosen = date(2000, month, 1)
+            cursor.execute(
+                "INSERT INTO study_sessions (user_id,session_id,completed_at,result) VALUES (%s,%s,%s,%s)",
+                (user, str(uuid4()), datetime.combine(chosen, datetime.min.time(), tzinfo=timezone.utc),
+                 Json({"type": "REVISÃO", "verified": True,
+                       "answers": [{"bank": "mat", "questionId": "MAT-001", "subject": "mat",
+                                    "topic": "Porcentagem", "difficulty": 2, "correct": True}]})),
+            )
+            mission = season_mission(cursor, user, chosen)
+            assert 0 <= mission["progress"] <= mission["target"]
+            assert mission["chapters"][-1]["target"] == mission["target"]
+            assert all(chapter["complete"] == (mission["progress"] >= chapter["target"])
+                       for chapter in mission["chapters"])
+            if month in (2, 4, 10, 12):
+                assert mission["progress"] == 1
+            if month == 1:
+                assert mission["progress"] == 0
+            if month == 11:
+                assert mission["title"] == "O Olho do Mundo"
+"""
+    subprocess.run([sys.executable, '-c', script], cwd=backend, env=env, check=True)
+    print('API: virada zera o placar, preserva o histórico e volta a pontuar o acerto.', flush=True)
+
+
+def verify_admin_access(backend, env):
+    script = """
+from server import app
+
+headers = {"X-AdaptIA-Request": "1"}
+email = "admin-temporario@example.invalid"
+with app.test_client() as client:
+    response = client.post("/api/register", headers=headers,
+                           json={"name": "Admin temporário", "email": email, "password": "SenhaTeste123",
+                                 "isAdmin": True})
+    assert response.status_code == 200 and response.json["user"]["isAdmin"] is False
+    assert client.get("/api/admin/overview").status_code == 403
+    runner = app.test_cli_runner()
+    grant = runner.invoke(args=["admin-access", "grant", email])
+    assert grant.exit_code == 0, grant.output
+    assert client.get("/api/me").json["user"]["isAdmin"] is True
+    overview = client.get("/api/admin/overview")
+    assert overview.status_code == 200 and overview.headers["Cache-Control"] == "no-store"
+    assert overview.json["accounts"] >= 1 and overview.json["catalog"]["enem"] > 0
+    revoke = runner.invoke(args=["admin-access", "revoke", email])
+    assert revoke.exit_code == 0, revoke.output
+    assert client.get("/api/admin/overview").status_code == 403
+"""
+    subprocess.run([sys.executable, '-c', script], cwd=backend, env=env, check=True)
+    print('API: concessão, revogação em sessão aberta e proteção do painel confirmadas.', flush=True)
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     browser = os.environ.get('CHROME_BIN') or shutil.which('google-chrome') or shutil.which('chromium')
@@ -254,6 +358,8 @@ def main():
                 assert status == 429
                 print('API: limite de tentativas confirmado.', flush=True)
                 verify_session_expiration(backend, env)
+                verify_season_rollover(backend, env)
+                verify_admin_access(backend, env)
             except Exception:
                 flask_log.seek(0)
                 chrome_log.seek(0)

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react'
 import { MOCK_USER } from '../lib/utils'
-import type { CompetitionProgress, Leaderboard } from '../lib/competition'
+import type { CompetitionProgress, Leaderboard, RankingPeriod } from '../lib/competition'
 import type { StudyHistoryPage, StudyHistoryPeriod, StudyOverview, StudySessionInput } from '../lib/study-progress'
 import type { StudySession } from '../lib/study-progress'
 import { getPendingStudies, queuePendingStudy, removePendingStudy } from '../lib/pending-study'
@@ -29,6 +29,7 @@ export interface User {
   name: string
   email: string
   emailVerified?: boolean
+  isAdmin?: boolean
   avatar: string
   studyGoal?: string
   dailyGoal?: number
@@ -64,7 +65,7 @@ interface AuthContextType {
   saveStudySession: (result: StudySessionInput) => Promise<void>
 }
 
-type Account = ProfileFields & { id: number }
+type Account = ProfileFields & { id: number; isAdmin?: boolean }
 type AuthResponse = { user: Account }
 type StudyState = Pick<User, 'weakTopics' | 'lastSimulado'> & { simulados?: LastSimulado[] }
 type Session = { isDemo: boolean; user: User; demoEssays?: EssayRecord[] }
@@ -102,8 +103,8 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   return data
 }
 
-export function fetchLeaderboard() {
-  return apiRequest<Leaderboard>('/api/ranking')
+export function fetchLeaderboard(period: RankingPeriod = 'all') {
+  return apiRequest<Leaderboard>(`/api/ranking?period=${period}`)
 }
 
 export function loadStudyHistory(period: StudyHistoryPeriod, exams: boolean, cursor?: string | null) {

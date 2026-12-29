@@ -58,6 +58,37 @@ antes de subir a versão. O comando cria as estruturas necessárias e preserva
 as contas e o progresso. A atualização que introduziu cookies encerra as sessões
 de login antigas. As sessões de estudo anteriores à verificação de respostas
 continuam disponíveis no histórico, sem efeito retroativo no ranking.
+O ranking geral preserva o XP existente. Os rankings semanal e mensal e o
+histórico diário contam o XP registrado após a introdução de `competition_daily_xp`.
+Os períodos usam UTC, com a semana começando na segunda-feira.
+O placar de temporadas é separado do XP geral. Cada mês UTC começa do zero
+e cada questão distinta acertada em uma sessão verificada vale 10 pontos
+naquele mês. A tela Ranking permite consultar temporadas anteriores quando
+elas já tiverem recebido pontos. A contagem começa após esta atualização.
+
+## Painel administrativo
+
+Depois de atualizar o banco com `init-db`, autorize uma conta existente pelo
+ambiente que aponta para o PostgreSQL do AdaptIA:
+
+```bash
+python -m flask --app adaptia_server.server admin-access grant seu-email@exemplo.com
+```
+
+Se estiver usando o editor SQL do Neon, confira primeiro se a consulta encontra
+a sua conta e só então execute a concessão, substituindo o endereço de exemplo:
+
+```sql
+SELECT id, email FROM users WHERE lower(email) = 'seu-email@exemplo.com';
+
+INSERT INTO admin_accounts (user_id)
+SELECT id FROM users WHERE lower(email) = 'seu-email@exemplo.com'
+ON CONFLICT DO NOTHING;
+```
+
+Recarregue a plataforma para ver **Administração** no menu. Para remover o
+acesso, use o mesmo comando Flask com `revoke` no lugar de `grant`. O painel
+mostra métricas agregadas e o catálogo de validação em modo de consulta.
 
 ## E-mails de conta
 

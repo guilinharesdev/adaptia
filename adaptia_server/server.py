@@ -17,7 +17,7 @@ import re
 import json
 import hashlib
 import secrets
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from uuid import UUID
 from urllib.request import Request, urlopen
@@ -25,14 +25,15 @@ from urllib.parse import urlsplit
 
 from flask import Flask, abort, g, request, jsonify, send_from_directory, redirect
 import bcrypt
+import click
 import psycopg2
 from psycopg2.extras import Json as PgJson
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 if __package__:
-    from .competition import competition_progress, leaderboard, record_session, verify_answers
+    from .competition import competition_progress, leaderboard, question_keys, record_session, season_leaderboard, verify_answers, xp_history
 else:
-    from competition import competition_progress, leaderboard, record_session, verify_answers
+    from competition import competition_progress, leaderboard, question_keys, record_session, season_leaderboard, verify_answers, xp_history
 
 # ------------------------------------------------------------------ config
 BASE_DIR = Path(__file__).resolve().parent
@@ -114,7 +115,8 @@ def issue_session(cursor, user, remember=False):
         "VALUES (%s, %s, now() + %s * interval '1 second')",
         (session_digest(token), user["id"], lifetime),
     )
-    response = jsonify(user=user)
+    cursor.execute("SELECT EXISTS (SELECT 1 FROM admin_accounts WHERE user_id=%s)", (user["id"],))
+    response = jsonify(user={**user, "isAdmin": cursor.fetchone()[0]})
     response.set_cookie(
         SESSION_COOKIE, token, max_age=lifetime if remember else None, path="/api",
         httponly=True, samesite="Lax", secure=SECURE_COOKIES or request.is_secure,
@@ -158,7 +160,8 @@ def auth_user():
     with db().cursor() as cur:
         cur.execute(
             "SELECT u.id, u.name, u.email, u.avatar, u.created_at, u.study_goal, u.daily_goal, "
-            "COALESCE(u.verified_email = LOWER(u.email), false) "
+            "COALESCE(u.verified_email = LOWER(u.email), false), "
+            "EXISTS (SELECT 1 FROM admin_accounts a WHERE a.user_id=u.id) "
             "FROM auth_tokens t JOIN users u ON u.id=t.user_id WHERE t.token=%s AND t.expires_at > now()",
             (session_digest(token),))
         row = cur.fetchone()
@@ -168,7 +171,7 @@ def auth_user():
         "id": row[0], "name": row[1], "email": row[2],
         "avatar": row[3],
         "created_at": row[4].astimezone(timezone.utc).isoformat(),
-        "studyGoal": row[5], "dailyGoal": row[6], "emailVerified": row[7],
+        "studyGoal": row[5], "dailyGoal": row[6], "emailVerified": row[7], "isAdmin": row[8],
     }, None
 
 
@@ -193,6 +196,59 @@ def init_db():
     with connection, connection.cursor() as cursor:
         cursor.execute(SCHEMA_PATH.read_text(encoding="utf-8"))
     print("Banco inicializado.")
+
+
+@app.cli.command("admin-access")
+@click.argument("action", type=click.Choice(["grant", "revoke"]))
+@click.argument("email")
+def admin_access(action, email):
+    """Concede ou revoga acesso administrativo a uma conta existente."""
+    connection = db()
+    with connection, connection.cursor() as cursor:
+        cursor.execute("SELECT id FROM users WHERE LOWER(email)=%s FOR KEY SHARE", (email.strip().lower(),))
+        row = cursor.fetchone()
+        if row is None:
+            raise click.ClickException("Conta não encontrada.")
+        if action == "grant":
+            cursor.execute("INSERT INTO admin_accounts (user_id) VALUES (%s) ON CONFLICT DO NOTHING", row)
+        else:
+            cursor.execute("DELETE FROM admin_accounts WHERE user_id=%s", row)
+    click.echo("Acesso administrativo atualizado.")
+
+
+@app.get("/api/admin/overview")
+def admin_overview():
+    user, error = auth_user()
+    if error:
+        return error
+    if not user["isAdmin"]:
+        return jresp({"error": "Acesso administrativo necessário."}, 403)
+    with db().cursor() as cursor:
+        cursor.execute(
+            "SELECT count(*), count(*) FILTER (WHERE created_at >= now() - interval '7 days') FROM users"
+        )
+        accounts, new_accounts = cursor.fetchone()
+        cursor.execute(
+            """
+            SELECT count(DISTINCT user_id), count(*),
+                   COALESCE(sum(jsonb_array_length(result->'answers')), 0),
+                   count(*) FILTER (WHERE result->>'type' IN ('ENEM','SAT'))
+              FROM study_sessions WHERE completed_at >= now() - interval '7 days'
+            """
+        )
+        active, sessions, answers, exams = cursor.fetchone()
+        cursor.execute("SELECT count(*) FROM auth_tokens WHERE expires_at > now()")
+        login_sessions = cursor.fetchone()[0]
+    try:
+        catalog = {bank: len(questions) for bank, questions in question_keys().items()}
+    except (OSError, ValueError):
+        catalog = None
+        app.logger.warning("Catálogo de questões indisponível no painel administrativo.")
+    return jresp({
+        "accounts": accounts, "newAccounts": new_accounts, "activeStudents": active,
+        "studySessions": sessions, "answers": answers, "exams": exams,
+        "loginSessions": login_sessions, "catalog": catalog,
+    })
 
 
 @app.get("/app")
@@ -944,8 +1000,33 @@ def ranking():
     user, err = auth_user()
     if err:
         return err
+    period = request.args.get("period", "all")
+    if period not in ("all", "week", "month"):
+        return jresp({"error": "Período de ranking inválido."}, 400)
     with db().cursor() as cur:
-        return jresp(leaderboard(cur, user["id"]))
+        return jresp({**leaderboard(cur, user["id"], period), "xpHistory": xp_history(cur, user["id"])})
+
+
+@app.get("/api/ranking/seasons")
+def ranking_seasons():
+    user, err = auth_user()
+    if err:
+        return err
+    current = datetime.now(timezone.utc).date().replace(day=1)
+    month = request.args.get("month")
+    if month is None:
+        season = current
+    else:
+        try:
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}", month):
+                raise ValueError()
+            season = date.fromisoformat(f"{month}-01")
+        except ValueError:
+            return jresp({"error": "Temporada inválida."}, 400)
+        if season > current:
+            return jresp({"error": "Esta temporada ainda não começou."}, 400)
+    with db().cursor() as cur:
+        return jresp(season_leaderboard(cur, user["id"], season, current))
 
 
 @app.get("/api/competition")

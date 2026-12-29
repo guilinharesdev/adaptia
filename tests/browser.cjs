@@ -195,6 +195,18 @@ async function main() {
     await onPage('/desempenho')
     await clickButton('Histórico')
     await wait("document.body.textContent.includes('Histórico de sessões') && document.body.textContent.includes('/10 acertos')")
+    await go('/ranking')
+    await onPage('/ranking')
+    await wait(`Boolean(document.querySelector('select option')) &&
+      document.body.textContent.includes('Temporadas AdaptIA')`)
+    await wait(`Boolean(document.querySelector('[aria-label="Missão da temporada"]'))`)
+    await wait(`document.querySelectorAll('[aria-label="Capítulos da missão"] li').length >= 2`)
+    await clickButton('Esta semana')
+    await wait(`${button('Esta semana')}?.getAttribute('aria-pressed') === 'true' &&
+      document.body.textContent.includes('Seu XP nos últimos 7 dias')`)
+    await clickButton('Este mês')
+    await wait(`${button('Este mês')}?.getAttribute('aria-pressed') === 'true' &&
+      document.body.textContent.includes('Seu XP nos últimos 7 dias')`)
     await go('/dashboard')
     await onPage('/dashboard')
     await wait("document.body.textContent.includes('/10 acertos')")
@@ -255,6 +267,9 @@ async function main() {
     await click('button[type=submit]')
     await onPage('/dashboard')
     assert.ok((await sessionCookie())?.session)
+    await go('/admin')
+    await onPage('/admin')
+    await wait("document.querySelector('main h1')?.textContent === 'Acesso restrito'")
     console.log('Chrome: autenticação, demonstração, carregamento, histórico vazio, falha da API, estudo, revisão e logout passaram.')
 
     const examToken = (await sessionCookie()).value

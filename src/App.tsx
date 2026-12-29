@@ -14,6 +14,7 @@ const Desempenho = lazy(() => import('./pages/Desempenho').then(module => ({ def
 const Simulados = lazy(() => import('./pages/Simulados').then(module => ({ default: module.Simulados })))
 const Ranking = lazy(() => import('./pages/Ranking').then(module => ({ default: module.Ranking })))
 const Perfil = lazy(() => import('./pages/Perfil').then(module => ({ default: module.Perfil })))
+const Administracao = lazy(() => import('./pages/Administracao'))
 
 export function App() {
   return (
@@ -34,6 +35,7 @@ export function App() {
           <Route path="/simulados" element={<Simulados />} />
           <Route path="/ranking" element={<Ranking />} />
           <Route path="/perfil" element={<Perfil />} />
+          <Route path="/admin" element={<Administracao />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

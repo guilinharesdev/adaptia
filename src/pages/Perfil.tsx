@@ -539,7 +539,7 @@ export function Perfil() {
                       {medal.earned ? (
                         <div className="flex items-center gap-2 text-ui-xs text-emerald-500">
                           <CheckCircle className="w-4 h-4" />
-                          <span>Conquistada em {medal.date}</span>
+                          <span>{medal.date ? `Conquistada em ${medal.date}` : 'Conquistada'}</span>
                         </div>
                       ) : (
                         <div>

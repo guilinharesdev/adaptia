@@ -25,4 +25,7 @@ export interface Leaderboard {
   ranking: LeaderboardEntry[]
   total: number
   me_pos: number | null
+  xpHistory?: Array<{ date: string; xp: number }>
 }
+
+export type RankingPeriod = 'all' | 'week' | 'month'
