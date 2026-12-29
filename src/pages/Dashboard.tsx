@@ -168,10 +168,54 @@ export function Dashboard() {
 
   const weakTopics = topics.filter(t => t.state === 'weak')
   const todayReviews = reviews.filter(r => r.dueDate === 'Hoje' || r.overdue)
-  const criticalWeak = weakTopics[0]
+  const criticalWeak = [...weakTopics]
+    .filter(topic => SUBJECTS.some(subject => subject.id === topic.subject))
+    .sort((a, b) => a.theta - b.theta)[0]
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+  const dailyQuestions = user?.studyOverview?.dailyQuestions
+  const answeredToday = dailyQuestions?.[today] ?? 0
+  const lastSevenDays = Object.values(dailyQuestions ?? {}).reduce((total, count) => total + count, 0)
+  const dailyGoal = user?.dailyGoal ?? 10
 
   return (
     <div ref={containerRef} className="space-y-6 lg:space-y-8">
+      <section aria-label="Plano de estudo de hoje" className="grid gap-4 lg:grid-cols-2">
+        <Card className="p-5 space-y-2">
+          <h2 className="text-lg font-semibold">Meta de hoje</h2>
+          {dailyQuestions ? (
+            <>
+              <p>{answeredToday} de {dailyGoal} questões respondidas</p>
+              <Progress value={Math.min(answeredToday, dailyGoal)} max={dailyGoal} />
+              <p className="text-text-muted">{answeredToday >= dailyGoal
+                ? 'Meta atingida!'
+                : `Faltam ${dailyGoal - answeredToday} para a meta de hoje.`}</p>
+              <p className="text-sm text-text-muted">{lastSevenDays} questões nos últimos 7 dias · horário de Brasília</p>
+            </>
+          ) : <p className="text-text-muted">Dados da meta indisponíveis nesta sessão.</p>}
+          <Link to="/perfil" className="inline-block text-accent-blue hover:underline">Ajustar meta</Link>
+        </Card>
+        <Card className="p-5 space-y-2">
+          <h2 className="text-lg font-semibold">O que estudar agora</h2>
+          {todayReviews.length > 0 ? (
+            <>
+              <p className="text-text-muted">Você tem questões erradas para revisar hoje.</p>
+              <Link to="/revisao" className="inline-block text-accent-blue hover:underline">Revisar questões erradas</Link>
+            </>
+          ) : criticalWeak ? (
+            <>
+              <p className="text-text-muted">Pratique {criticalWeak.topic}, um dos tópicos com menor desempenho.</p>
+              <Link to="/estudar" state={{ focus: criticalWeak }} className="inline-block text-accent-blue hover:underline">
+                Praticar {criticalWeak.topic}
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="text-text-muted">Faça uma sessão para receber sugestões com base nas suas respostas.</p>
+              <Link to="/estudar" className="inline-block text-accent-blue hover:underline">Escolher matéria</Link>
+            </>
+          )}
+        </Card>
+      </section>
       {/* Hero Header */}
       <section className="relative overflow-hidden">
         <div className="relative hero-content">
@@ -293,7 +337,7 @@ export function Dashboard() {
                 </Link>
 
                 {criticalWeak && (
-                  <Link to="/estudar" className="card-interactive p-4 bg-bg-soft/50 rounded-radius-lg group relative overflow-hidden">
+                  <Link to="/estudar" state={{ focus: criticalWeak }} className="card-interactive p-4 bg-bg-soft/50 rounded-radius-lg group relative overflow-hidden">
                     <div className="absolute inset-0 bg-gradient-to-br from-amber-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                     <div className="relative flex items-center gap-4">
                       <div className="w-12 h-12 rounded-radius-lg bg-amber-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -315,7 +359,7 @@ export function Dashboard() {
                   Iniciar Revisão ({todayReviews.length} itens)
                 </Link>
                 {criticalWeak && (
-                  <Link to="/estudar" className="btn-secondary group">
+                  <Link to="/estudar" state={{ focus: criticalWeak }} className="btn-secondary group">
                     <Target className="w-5 h-5 transition-transform group-hover:scale-110" />
                     Estudar {criticalWeak.topic}
                   </Link>
@@ -352,8 +396,9 @@ export function Dashboard() {
                   const bgStyle = { background: `linear-gradient(135deg, ${subjectColor}CC, ${subjectColor})` } as React.CSSProperties
                   return (
                     <Link
-                      key={topic.topic}
+                      key={`${topic.subject}:${topic.topic}`}
                       to="/estudar"
+                      state={{ focus: topic }}
                       className="card-interactive p-4 bg-bg-soft/50 rounded-radius-lg group flex items-center gap-4 quick-action relative overflow-hidden"
                       style={{ transitionDelay: `${i * 50}ms` }}
                     >

@@ -25,10 +25,8 @@ import {
   Brain,
   Zap,
   ArrowRight,
-  Filter,
   ChevronDown,
   PlayCircle,
-  RefreshCw,
   BookOpen,
   Star,
   Calculator,
@@ -46,12 +44,18 @@ export function Revisao() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [filter, setFilter] = useState<'all' | 'today' | 'overdue' | 'upcoming'>('all')
+  const [subjectFilter, setSubjectFilter] = useState('')
+  const [topicFilter, setTopicFilter] = useState('')
+  const [difficultyFilter, setDifficultyFilter] = useState('')
   const [selectedItems, setSelectedItems] = useState<ReviewItem['id'][]>([])
   const [mounted, setMounted] = useState(false)
 
   // Get real user data
   const userData = getUserData(user)
   const { reviews: allReviews } = userData
+  const subjects = [...new Set(allReviews.map(item => item.subject))]
+  const topics = [...new Set(allReviews.filter(item => !subjectFilter || item.subject === subjectFilter)
+    .map(item => item.topic))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
 
   useEffect(() => {
     setMounted(true)
@@ -63,6 +67,9 @@ export function Revisao() {
   }, [])
 
   const filteredReviews = allReviews.filter(r => {
+    if (subjectFilter && r.subject !== subjectFilter) return false
+    if (topicFilter && r.topic !== topicFilter) return false
+    if (difficultyFilter && r.question?.difficulty !== Number(difficultyFilter)) return false
     if (filter === 'all') return true
     if (filter === 'today') return r.dueDate === 'Hoje' || r.overdue
     if (filter === 'overdue') return r.overdue
@@ -121,10 +128,6 @@ export function Revisao() {
           <p className="text-text-muted mt-2 max-w-xl">
             A curva de esquecimento não perdoa. Revise no momento exato para fixar o conhecimento permanentemente.
           </p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Button variant="secondary" size="sm" className="group"><RefreshCw className="w-4 h-4 group-hover:rotate-180 transition-transform" /> Atualizar</Button>
-          <Button variant="ghost" size="sm" className="group"><Filter className="w-4 h-4 group-hover:rotate-90 transition-transform" /> Filtros</Button>
         </div>
       </div>
 
@@ -188,6 +191,36 @@ export function Revisao() {
           </button>
         ))}
       </div>
+
+      <section aria-label="Filtros das questões erradas" className="space-y-3">
+        <h2 className="text-lg font-semibold">Questões erradas</h2>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="grid gap-1">Matéria
+            <select className="rounded-lg border border-border bg-bg-soft p-2" value={subjectFilter}
+              onChange={event => { setSubjectFilter(event.target.value); setTopicFilter(''); setSelectedItems([]) }}>
+              <option value="">Todas</option>
+              {subjects.map(subject => <option key={subject} value={subject}>{getSubjectName(subject)}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1">Assunto
+            <select className="rounded-lg border border-border bg-bg-soft p-2" value={topicFilter}
+              onChange={event => { setTopicFilter(event.target.value); setSelectedItems([]) }}>
+              <option value="">Todos</option>
+              {topics.map(topic => <option key={topic}>{topic}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1">Dificuldade
+            <select className="rounded-lg border border-border bg-bg-soft p-2" value={difficultyFilter}
+              onChange={event => { setDifficultyFilter(event.target.value); setSelectedItems([]) }}>
+              <option value="">Todas</option>
+              <option value="1">Fácil</option>
+              <option value="2">Média</option>
+              <option value="3">Difícil</option>
+            </select>
+          </label>
+        </div>
+        <p role="status" className="text-sm text-text-muted">{filteredReviews.length} questões encontradas</p>
+      </section>
 
       {/* Review List */}
       <div className="space-y-3">

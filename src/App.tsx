@@ -5,6 +5,7 @@ import { ProtectedRoute } from './components/ProtectedRoute'
 
 const Layout = lazy(() => import('./components/Layout').then(module => ({ default: module.Layout })))
 const Auth = lazy(() => import('./pages/Auth').then(module => ({ default: module.Auth })))
+const AccountRecovery = lazy(() => import('./pages/AccountRecovery'))
 const Dashboard = lazy(() => import('./pages/Dashboard').then(module => ({ default: module.Dashboard })))
 const Estudar = lazy(() => import('./pages/Estudar').then(module => ({ default: module.Estudar })))
 const Quiz = lazy(() => import('./pages/Quiz').then(module => ({ default: module.Quiz })))
@@ -21,6 +22,9 @@ export function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Auth />} />
         <Route path="/register" element={<Auth />} />
+        <Route path="/recuperar-senha" element={<AccountRecovery />} />
+        <Route path="/recuperar-conta" element={<AccountRecovery />} />
+        <Route path="/confirmar-email" element={<AccountRecovery />} />
         <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/estudar" element={<Estudar />} />

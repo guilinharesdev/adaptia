@@ -82,6 +82,9 @@ def verify_api(base):
     assert request_api(base, '/api/study-sessions', 'POST', replay, token)[0] == 200
     ranking = request_api(base, '/api/ranking', token=token)[1]['ranking']
     assert ranking[0]['xp'] == 12
+    overview = request_api(base, '/api/state?overview=1', token=token)[1]['studyOverview']
+    assert sum(overview['dailyQuestions'].values()) == 2
+    assert request_api(base, '/api/state?overview=1', token=other_token)[1]['studyOverview']['dailyQuestions'] == {}
     status, first_page = request_api(base, '/api/study-sessions?limit=1', token=token)
     assert status == 200 and first_page['nextCursor']
     next_query = urlencode({'limit': 1, 'cursor': first_page['nextCursor']})
@@ -168,6 +171,36 @@ with app.test_client() as client:
     print('API: cookie seguro sob HTTPS e rejeição após expiração confirmados.', flush=True)
 
 
+def verify_static_assets(base):
+    import gzip
+
+    with urllib.request.urlopen(base, timeout=10) as response:
+        assert response.headers['Cache-Control'] == 'no-cache'
+        html = response.read().decode()
+    path = re.search(r'<script[^>]+src="(/assets/[^"]+\.js)"', html)[1]
+
+    def read_asset(encoding):
+        request = urllib.request.Request(base + path, headers={'Accept-Encoding': encoding})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            assert 'immutable' in response.headers['Cache-Control']
+            assert 'Accept-Encoding' in response.headers['Vary']
+            assert 'javascript' in response.headers['Content-Type']
+            return response.headers, response.read()
+
+    original_headers, original = read_asset('identity')
+    gzip_headers, compressed = read_asset('gzip')
+    assert original_headers.get('Content-Encoding') is None
+    assert gzip_headers['Content-Encoding'] == 'gzip'
+    assert gzip_headers['ETag'] != original_headers['ETag']
+    assert gzip.decompress(compressed) == original
+    brotli_headers, brotli = read_asset('gzip, br')
+    assert brotli_headers['Content-Encoding'] == 'br'
+    assert len(brotli) < len(original)
+    rejected_headers, uncompressed = read_asset('br;q=0, gzip;q=0')
+    assert rejected_headers.get('Content-Encoding') is None and uncompressed == original
+    print('HTTP: cache de arquivos versionados, Brotli, gzip e fallback verificados.', flush=True)
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     browser = os.environ.get('CHROME_BIN') or shutil.which('google-chrome') or shutil.which('chromium')
@@ -206,6 +239,7 @@ def main():
                     raise RuntimeError('Flask não iniciou a tempo.')
 
                 base = address[1]
+                verify_static_assets(base)
                 verify_api(base)
                 subprocess.run(
                     ['node', str(root / 'tests/browser.cjs'), base, f'http://127.0.0.1:{chrome_port}'],

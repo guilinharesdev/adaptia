@@ -374,6 +374,9 @@ export function Perfil() {
                           <div className="group">
                             <label className="label">E-mail</label>
                             <p className="text-text-muted group-hover:text-accent-blue transition-colors">{formData.email}</p>
+                            {!isDemo && (user?.emailVerified
+                              ? <span className="text-sm text-text-muted">E-mail confirmado</span>
+                              : <a href="/confirmar-email" className="text-sm text-accent-blue hover:underline">Confirmar e-mail</a>)}
                           </div>
                           <div className="group">
                             <label className="label">Meta Principal</label>

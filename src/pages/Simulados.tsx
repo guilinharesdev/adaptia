@@ -5,6 +5,7 @@ import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { readExamDraft, type ExamMode } from '../lib/exam-draft'
 import { ENEM_QUESTION_COUNT, MOCK_EXAM_EDITIONS, SAT_QUESTION_COUNT } from '../lib/mock-exams'
 import { getUserData, getSubjectIcon, getSubjectColor, getSubjectName, SUBJECT_ICONS } from '../lib/user-data'
 import { Button } from '../components/ui/Button'
@@ -61,12 +62,26 @@ const SAT_MODULES = [
 export function Simulados() {
   gsap.registerPlugin(ScrollTrigger)
 
-  const { user } = useAuth()
+  const { user, isDemo } = useAuth()
   const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState('enem')
   const [satSimuladoIndex, setSatSimuladoIndex] = useState(0) // 0-9 para os 10 simulados SAT
   const [enemSimuladoIndex, setEnemSimuladoIndex] = useState(0) // 0-9 para os 10 simulados ENEM
   const [mounted, setMounted] = useState(false)
+  const owner = isDemo ? undefined : user?.id
+  const drafts = (['enem', 'sat'] as const).flatMap(mode => {
+    const draft = owner ? readExamDraft(owner, mode) : null
+    return draft ? [{ mode, draft }] : []
+  })
+
+  function openExam(mode: ExamMode, edition: number, resumeExam = false) {
+    if (!resumeExam && owner && readExamDraft(owner, mode) &&
+      !window.confirm('Começar um novo simulado e substituir o progresso salvo desta prova?')) return
+    navigate('/quiz', { state: {
+      mode, subject: mode, topics: [], count: mode === 'enem' ? ENEM_QUESTION_COUNT : SAT_QUESTION_COUNT,
+      difficulty: 'mixed', simuladoIndex: edition, resumeExam,
+    } })
+  }
 
   // Get real user data
   const userData = getUserData(user)
@@ -112,6 +127,20 @@ export function Simulados() {
 
   return (
     <div className="space-y-6">
+      {drafts.map(({ mode, draft }) => (
+        <Card key={mode} className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <p className="font-semibold">{mode.toUpperCase()} — edição {draft.edition + 1}</p>
+            <p className="text-sm text-text-muted">
+              {draft.finished ? 'Resultado pendente de envio' : 'Progresso salvo neste navegador'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => openExam(mode, draft.edition, true)}>Continuar {mode.toUpperCase()}</Button>
+            <Button variant="secondary" onClick={() => openExam(mode, draft.edition)}>Reiniciar</Button>
+          </div>
+        </Card>
+      ))}
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
         <div>
@@ -223,7 +252,7 @@ export function Simulados() {
                           ))}
                         </select>
                       </div>
-                      <Button size="lg" className="flex-1 min-w-[200px] group" onClick={() => navigate('/quiz', { state: { mode: 'enem', subject: 'enem', topics: [], count: ENEM_QUESTION_COUNT, difficulty: 'mixed', simuladoIndex: enemSimuladoIndex } })}>
+                      <Button size="lg" className="flex-1 min-w-[200px] group" onClick={() => openExam('enem', enemSimuladoIndex)}>
                         <PlayCircle className="w-5 h-5 mr-2 group-hover:scale-110 transition-transform" />
                         Iniciar ENEM Completo
                       </Button>
@@ -414,7 +443,7 @@ export function Simulados() {
                           ))}
                         </select>
                       </div>
-                      <Button size="lg" className="flex-1 min-w-[200px] group" onClick={() => navigate('/quiz', { state: { mode: 'sat', subject: 'sat', topics: [], count: SAT_QUESTION_COUNT, difficulty: 'mixed', simuladoIndex: satSimuladoIndex } })}>
+                      <Button size="lg" className="flex-1 min-w-[200px] group" onClick={() => openExam('sat', satSimuladoIndex)}>
                         <PlayCircle className="w-5 h-5 mr-2 group-hover:scale-110 transition-transform" />
                         Iniciar SAT Completo
                       </Button>

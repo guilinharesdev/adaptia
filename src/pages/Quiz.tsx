@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
 import { gsap } from 'gsap'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { makeStudySessionId, type QuestionRef, type StudySessionInput } from '../lib/study-progress'
+import { clearExamDraft, readExamDraft, writeExamDraft } from '../lib/exam-draft'
 import { getEnemMock, getSatMockModule, SAT_MODULE_ORDER } from '../lib/mock-exams'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -41,6 +42,7 @@ interface QuizState {
   difficulty: string
   questionRefs?: QuestionRef[]
   simuladoIndex?: number  // Índice do simulado (0-9 para SAT/ENEM)
+  resumeExam?: boolean
 }
 
 interface QuizQuestion extends Question {
@@ -54,13 +56,16 @@ interface QuizQuestion extends Question {
 export function Quiz() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { saveStudySession, saveEssay } = useAuth()
+  const { saveStudySession, saveEssay, user, isDemo } = useAuth()
 
   const quizState = location.state as QuizState | null
 
   // Derivados do quizState
   const isSimulado = quizState?.mode === 'enem' || quizState?.mode === 'sat'
   const subject = quizState?.subject
+  const examMode = quizState?.mode === 'enem' || quizState?.mode === 'sat' ? quizState.mode : null
+  const owner = !isDemo ? user?.id : undefined
+  const examSessionId = useRef<string | null>(null)
 
   // Estados
   const [questions, setQuestions] = useState<QuizQuestion[]>([])
@@ -185,6 +190,47 @@ export function Quiz() {
 
     setSimuladoIndex(simuladoIdx)
 
+    if (owner && examMode) {
+      const draft = readExamDraft(owner, examMode)
+      if (draft && draft.edition === simuladoIdx && (quizState.resumeExam || draft.entry === location.key)) {
+        const restore = (items: QuizQuestion[]) => items.map(question => {
+          const saved = draft.answers[question.id]
+          const answer = saved?.answer
+          return {
+            ...question,
+            userAnswer: typeof answer === 'number' && Number.isInteger(answer) && answer >= 0 &&
+              answer < question.options.length ? answer : null,
+            flagged: saved?.flagged === true,
+          }
+        })
+        const current = examMode === 'sat'
+          ? getSatModule(draft.module, simuladoIdx)
+          : [...new Map(getEnemMock(simuladoIdx).map(question => [question.id, question])).values()]
+            .slice(0, count)
+            .map((question, orderIndex): QuizQuestion => ({
+              ...question, bank: 'enem', orderIndex, userAnswer: null, flagged: false,
+            }))
+        if (current.length) {
+          examSessionId.current = draft.sessionId
+          setQuestions(restore(current))
+          if (examMode === 'sat') {
+            setPreviousQuestions(restore(SAT_MODULE_ORDER.slice(0, draft.module)
+              .flatMap((_, index) => getSatModule(index, simuladoIdx))))
+          }
+          setCurrentQuestionIndex(Math.min(draft.index, current.length - 1))
+          setCurrentModule(draft.module)
+          setCompletedModules(new Set(draft.completedModules))
+          setShowBreak(draft.onBreak)
+          setBreakTimeLeft(draft.breakTime)
+          setTimeLeft(draft.remaining)
+          setSessionTime(draft.elapsed)
+          setQuizCompleted(draft.finished)
+          return
+        }
+      }
+    }
+    if (examMode) examSessionId.current = makeStudySessionId()
+
     let pool: Question[] = []
 
     if (isSimulado) {
@@ -280,7 +326,26 @@ export function Quiz() {
     setEssayText('')
 
     setTimeLeft(isSimulado && subject === 'enem' ? 5 * 60 * 60 : 0)
-  }, [quizState, navigate, bankStatus])
+  }, [quizState, navigate, bankStatus, owner, examMode, location.key])
+
+  useLayoutEffect(() => {
+    const sessionId = examSessionId.current
+    if (!owner || !examMode || !questions.length || !sessionId) return
+    if (quizCompleted && saveStatus === 'saved') {
+      clearExamDraft(owner, examMode, sessionId)
+      return
+    }
+    writeExamDraft(owner, examMode, {
+      edition: simuladoIndex, entry: location.key, sessionId,
+      index: currentQuestionIndex, module: currentModule, completedModules: [...completedModules],
+      onBreak: showBreak, breakTime: breakTimeLeft, remaining: timeLeft, elapsed: sessionTime,
+      finished: quizCompleted,
+      answers: Object.fromEntries(resultQuestions.filter(q => q.userAnswer !== null || q.flagged)
+        .map(q => [q.id, { answer: q.userAnswer, flagged: q.flagged }])),
+    })
+  }, [owner, examMode, questions.length, quizCompleted, saveStatus, simuladoIndex, location.key,
+    currentQuestionIndex, currentModule, completedModules, showBreak, breakTimeLeft, timeLeft,
+    sessionTime, resultQuestions])
 
   // Timer do módulo/questão
   useEffect(() => {
@@ -509,7 +574,7 @@ export function Quiz() {
   const persistResult = async () => {
     if (!sessionResult || saving.current || saveStatus === 'saved') return
     pendingResult.current ??= {
-      id: makeStudySessionId(),
+      id: examSessionId.current ?? makeStudySessionId(),
       type: sessionResult.type === 'enem' ? 'ENEM' : sessionResult.type === 'sat' ? 'SAT' : quizState?.questionRefs ? 'REVISÃO' : 'ESTUDO',
       seconds: Math.min(sessionTime, 86_400),
       answers: resultQuestions.flatMap(q => q.userAnswer === null ? [] : [{

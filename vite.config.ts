@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
     publicDir: 'public',
     build: {
       outDir: 'dist',
-      sourcemap: true,
+      sourcemap: env.ADAPTIA_SOURCEMAPS === '1',
       rollupOptions: {
         output: {
           manualChunks: {

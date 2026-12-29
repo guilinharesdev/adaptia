@@ -59,6 +59,14 @@ as contas e o progresso. A atualização que introduziu cookies encerra as sess�
 de login antigas. As sessões de estudo anteriores à verificação de respostas
 continuam disponíveis no histórico, sem efeito retroativo no ranking.
 
+## E-mails de conta
+
+Para habilitar recuperação de senha e confirmação de e-mail, configure no
+Render `ADAPTIA_PUBLIC_URL` com a URL HTTPS pública, `ADAPTIA_MAIL_FROM` com um
+remetente de domínio verificado e `RESEND_API_KEY` com uma chave de envio.
+O `init-db` cria a tabela de links. A confirmação é opcional para entrar na
+plataforma e pode ser solicitada novamente pelo perfil.
+
 ## Testes de ponta a ponta
 
 Instale o Chrome ou Chromium e o `pgserver` conforme a seção de desenvolvimento.

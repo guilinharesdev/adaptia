@@ -7,7 +7,7 @@
     "question-keys": "node scripts/generate-question-keys.mjs",
     "predev": "npm run question-keys",
     "dev": "vite",
-    "build": "tsc && npm run question-keys && vite build",
+    "build": "tsc && npm run question-keys && vite build && node scripts/compress-assets.mjs",
     "preview": "vite preview",
     "test": "npm run build && python -B tests/run_e2e.py"
   },

@@ -151,7 +151,7 @@ async function main() {
     await network(false, 1500)
     try {
       await go('/desempenho')
-      await wait("document.body.textContent.includes('Carregando...')")
+      await wait("document.body?.textContent.includes('Carregando...')")
     } finally {
       await network(false)
     }
@@ -198,10 +198,17 @@ async function main() {
     await go('/dashboard')
     await onPage('/dashboard')
     await wait("document.body.textContent.includes('/10 acertos')")
+    await wait("document.body.textContent.includes('10 de 10 questões respondidas')")
     await go('/revisao')
     await onPage('/revisao')
     const reviewText = 'Questão ' + wrong.questionId
     const reviewRow = `Array.from(document.querySelectorAll('span')).find(span => span.textContent === ${JSON.stringify(reviewText)})`
+    await wait(`Boolean(${reviewRow})`)
+    await run(`(() => {
+      const select = document.querySelector('section[aria-label="Filtros das questões erradas"] select');
+      select.value = ${JSON.stringify(wrong.subject)};
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`)
     await wait(`Boolean(${reviewRow})`)
     await run(`${reviewRow}.closest('label')?.querySelector('button')?.click()`)
     if (await run("location.pathname === '/revisao'")) {
@@ -257,10 +264,18 @@ async function main() {
     await wait(`${options}.length > 0`)
     assert.match(await run("document.querySelector('span.font-mono').textContent"), /^(300:00|299:\d\d)$/)
     const firstEnem = await run("document.querySelector('.quiz-card h2').textContent")
+    await run(`${options}[0].click()`)
+    await clickButton('Próxima')
+    const resumedEnem = await run("document.querySelector('.quiz-card h2').textContent")
+    await go('/simulados')
+    await onPage('/simulados')
+    await clickButton('Continuar ENEM')
+    await wait(`document.querySelector('.quiz-card h2')?.textContent === ${JSON.stringify(resumedEnem)}`)
     await go('/simulados')
     await onPage('/simulados')
     await wait(`Boolean(${button('Iniciar ENEM Completo')})`)
     await chooseEdition(1)
+    await run('window.confirm = () => true')
     await clickButton('Iniciar ENEM Completo')
     await wait(`${options}.length > 0`)
     assert.notEqual(await run("document.querySelector('.quiz-card h2').textContent"), firstEnem)
@@ -303,11 +318,17 @@ async function main() {
     await clickButton('SAT Digital')
     await wait(`Boolean(${button('Iniciar SAT Completo')})`)
     await chooseEdition(1)
+    await run('window.confirm = () => true')
     await clickButton('Iniciar SAT Completo')
     await wait(`${options}.length > 0`)
     assert.notDeepEqual(await run(satQuestion), firstSat)
     await answerMockBlock(27, 'Concluir módulo')
     assert.match(await run("document.querySelector('span.font-mono').textContent"), /^(32:00|31:\d\d)$/)
+    const moduleTwo = await run(satQuestion)
+    const timeOrigin = await run('performance.timeOrigin')
+    await call('Page.reload', {})
+    await wait(`performance.timeOrigin !== ${timeOrigin} && ${options}.length > 0`)
+    assert.deepEqual(await run(satQuestion), moduleTwo)
     await run(`(() => {
       const interval = window.setInterval.bind(window)
       window.setInterval = (callback, delay, ...args) => interval(

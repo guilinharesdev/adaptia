@@ -20,6 +20,8 @@ import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID
+from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
 
 from flask import Flask, abort, g, request, jsonify, send_from_directory, redirect
 import bcrypt
@@ -39,7 +41,7 @@ SCHEMA_PATH = BASE_DIR / "schema.sql"
 DATA_DIR = BASE_DIR / "pgdata"          # PostgreSQL embutido (fallback)
 PORT = int(os.environ.get("PORT", "5000"))
 
-app = Flask(__name__, static_folder=str(DIST_DIR / "assets"), static_url_path="/assets")
+app = Flask(__name__, static_folder=None)
 trusted_proxies = int(os.environ.get("ADAPTIA_TRUSTED_PROXIES", "0"))
 if trusted_proxies > 0:
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=trusted_proxies)
@@ -155,7 +157,8 @@ def auth_user():
         return None, jresp({"error": "não autenticado"}, 401)
     with db().cursor() as cur:
         cur.execute(
-            "SELECT u.id, u.name, u.email, u.avatar, u.created_at, u.study_goal, u.daily_goal "
+            "SELECT u.id, u.name, u.email, u.avatar, u.created_at, u.study_goal, u.daily_goal, "
+            "COALESCE(u.verified_email = LOWER(u.email), false) "
             "FROM auth_tokens t JOIN users u ON u.id=t.user_id WHERE t.token=%s AND t.expires_at > now()",
             (session_digest(token),))
         row = cur.fetchone()
@@ -165,7 +168,7 @@ def auth_user():
         "id": row[0], "name": row[1], "email": row[2],
         "avatar": row[3],
         "created_at": row[4].astimezone(timezone.utc).isoformat(),
-        "studyGoal": row[5], "dailyGoal": row[6],
+        "studyGoal": row[5], "dailyGoal": row[6], "emailVerified": row[7],
     }, None
 
 
@@ -208,6 +211,40 @@ def favicon():
     return send_from_directory(DIST_DIR, "favicon.svg")
 
 
+@app.get("/assets/<path:filename>")
+def frontend_asset(filename):
+    if filename.endswith((".br", ".gz")):
+        abort(404)
+    assets = DIST_DIR / "assets"
+    fingerprinted = re.fullmatch(r"[\w.-]+-[A-Za-z0-9_-]{8}\.(js|css)", filename)
+    if not fingerprinted:
+        return send_from_directory(assets, filename)
+
+    encodings = request.accept_encodings
+    accepted = sorted(("br", "gzip", "identity"),
+                      key=lambda encoding: 1 if encoding == "identity" and encoding not in encodings
+                      else encodings[encoding], reverse=True)
+    for encoding in accepted:
+        if encoding != "identity" and encodings[encoding] <= 0:
+            continue
+        if encoding == "identity":
+            if "identity" in encodings and encodings[encoding] <= 0:
+                continue
+            asset = filename
+        else:
+            asset = filename + (".br" if encoding == "br" else ".gz")
+            if not (assets / asset).is_file():
+                continue
+        mimetype = "text/css" if filename.endswith(".css") else "text/javascript"
+        response = send_from_directory(assets, asset, mimetype=mimetype, max_age=31536000)
+        if encoding != "identity":
+            response.headers["Content-Encoding"] = encoding
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        response.vary.add("Accept-Encoding")
+        return response
+    abort(406)
+
+
 @app.get("/")
 @app.get("/<path:page>")
 def frontend(page=""):
@@ -215,7 +252,9 @@ def frontend(page=""):
         abort(404)
     if not (DIST_DIR / "index.html").is_file():
         return "Frontend indisponível. Execute npm run build ou acesse o Vite.", 503
-    return send_from_directory(DIST_DIR, "index.html")
+    response = send_from_directory(DIST_DIR, "index.html")
+    response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 @app.get("/api/ping")
@@ -269,6 +308,93 @@ def register():
     return response
 
 
+@app.post("/api/account/link/<purpose>")
+def request_account_link(purpose):
+    if purpose not in {"reset", "verify"}:
+        abort(404)
+    limited = consume_auth_attempt("email-" + purpose, 5)
+    if limited:
+        return limited
+    origin = (os.environ.get("ADAPTIA_PUBLIC_URL") or "").rstrip("/")
+    sender = os.environ.get("ADAPTIA_MAIL_FROM")
+    key = os.environ.get("RESEND_API_KEY")
+    parsed = urlsplit(origin)
+    if not sender or not key or parsed.scheme != "https" or not parsed.hostname or parsed.path or parsed.query or parsed.fragment:
+        return jresp({"error": "Envio de e-mails temporariamente indisponível."}, 503)
+    body = request.get_json(silent=True)
+    email = str(body.get("email", "")).strip().lower() if isinstance(body, dict) else ""
+    if purpose == "verify":
+        user, err = auth_user()
+        if err:
+            return err
+        email = user["email"]
+
+    token = secrets.token_urlsafe(32)
+    connection = db()
+    with connection, connection.cursor() as cur:
+        cur.execute("SELECT id FROM users WHERE LOWER(email)=%s AND (%s='reset' OR verified_email IS DISTINCT FROM LOWER(email)) FOR UPDATE",
+                    (email, purpose))
+        row = cur.fetchone()
+        if row:
+            cur.execute(
+                "INSERT INTO account_links (user_id,purpose,email,digest,expires_at) "
+                "VALUES (%s,%s,%s,%s,now()+interval '30 minutes') "
+                "ON CONFLICT (user_id,purpose) DO UPDATE SET email=excluded.email, "
+                "digest=excluded.digest, expires_at=excluded.expires_at",
+                (row[0], purpose, email, session_digest(token)))
+    if row:
+        subject = "Redefina sua senha do AdaptIA" if purpose == "reset" else "Confirme seu e-mail no AdaptIA"
+        link = f"{origin}/recuperar-conta#{purpose}={token}"
+        payload = {"from": sender, "to": [email], "subject": subject,
+                   "text": f"{subject}\n\n{link}\n\nO link expira em 30 minutos."}
+        try:
+            with urlopen(Request("https://api.resend.com/emails", data=json.dumps(payload).encode(),
+                                 headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                                          "User-Agent": "AdaptIA/1.0"}), timeout=5):
+                pass
+        except (OSError, ValueError):
+            app.logger.warning("Falha no envio de e-mail de conta.")
+    return jresp({"ok": True})
+
+
+@app.post("/api/account/confirm/<purpose>")
+def confirm_account_link(purpose):
+    if purpose not in {"reset", "verify"}:
+        abort(404)
+    limited = consume_auth_attempt("confirm-" + purpose, 10)
+    if limited:
+        return limited
+    body = request.get_json(silent=True)
+    token = body.get("token") if isinstance(body, dict) else None
+    if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
+        return jresp({"error": "Link inválido ou expirado."}, 400)
+    password = body.get("password")
+    if purpose == "reset" and (not isinstance(password, str) or len(password) < 6 or len(password.encode()) > 72):
+        return jresp({"error": "Use pelo menos 6 caracteres, com até 72 bytes."}, 400)
+    digest = session_digest(token)
+    connection = db()
+    with connection, connection.cursor() as cur:
+        cur.execute(
+            "SELECT u.id FROM users u JOIN account_links l ON u.id=l.user_id "
+            "WHERE l.digest=%s AND l.purpose=%s AND l.expires_at>now() AND LOWER(u.email)=l.email FOR UPDATE OF u",
+            (digest, purpose))
+        row = cur.fetchone()
+        if not row:
+            return jresp({"error": "Link inválido ou expirado."}, 400)
+        cur.execute("DELETE FROM account_links WHERE user_id=%s AND digest=%s AND expires_at>clock_timestamp() RETURNING email",
+                    (row[0], digest))
+        email = cur.fetchone()
+        if not email:
+            return jresp({"error": "Link inválido ou expirado."}, 400)
+        if purpose == "reset":
+            cur.execute("UPDATE users SET password_hash=%s WHERE id=%s",
+                        (bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode(), row[0]))
+            cur.execute("DELETE FROM auth_tokens WHERE user_id=%s", (row[0],))
+        else:
+            cur.execute("UPDATE users SET verified_email=%s WHERE id=%s", (email[0], row[0]))
+    return jresp({"ok": True})
+
+
 @app.post("/api/login")
 def login():
     limited = consume_auth_attempt("login", 20)
@@ -281,7 +407,8 @@ def login():
     password = str(b.get("password", "") or "")
 
     with db().cursor() as cur:
-        cur.execute("SELECT id, name, password_hash, avatar, created_at, study_goal, daily_goal "
+        cur.execute("SELECT id, name, password_hash, avatar, created_at, study_goal, daily_goal, "
+                    "COALESCE(verified_email=LOWER(email), false) "
                     "FROM users WHERE LOWER(email)=%s FOR SHARE", (email,))
         row = cur.fetchone()
     password_bytes = password.encode()
@@ -292,7 +419,7 @@ def login():
         response = issue_session(cur, {
             "id": row[0], "name": row[1], "email": email, "avatar": row[3],
             "created_at": row[4].astimezone(timezone.utc).isoformat(),
-            "studyGoal": row[5], "dailyGoal": row[6],
+            "studyGoal": row[5], "dailyGoal": row[6], "emailVerified": row[7],
         }, remember=b.get("remember") is True)
     db().commit()
     return response
@@ -359,10 +486,14 @@ def patch_profile():
                 row = cur.fetchone()
                 if not row or (email != row[0] and not password_matches(b.get("currentPassword"), row[1])):
                     return jresp({"error": "Confirme sua senha atual para alterar o e-mail."}, 403)
+                if email != row[0]:
+                    cur.execute("DELETE FROM account_links WHERE user_id=%s", (user["id"],))
+                    cur.execute("UPDATE users SET verified_email=NULL WHERE id=%s", (user["id"],))
             cur.execute(
                 "UPDATE users SET name=COALESCE(%s, name), avatar=COALESCE(%s, avatar), "
                 "email=COALESCE(%s, email), study_goal=COALESCE(%s, study_goal), daily_goal=COALESCE(%s, daily_goal) "
-                "WHERE id=%s RETURNING name, avatar, email, study_goal, daily_goal",
+                "WHERE id=%s RETURNING name, avatar, email, study_goal, daily_goal, "
+                "COALESCE(verified_email = LOWER(email), false)",
                 (
                     name if "name" in b else None, avatar if "avatar" in b else None,
                     email if "email" in b else None, study_goal if "studyGoal" in b else None,
@@ -374,7 +505,7 @@ def patch_profile():
                 return jresp({"error": "Conta indisponível."}, 401)
     except psycopg2.errors.UniqueViolation:
         return jresp({"error": "Este e-mail já está cadastrado."}, 409)
-    user.update(name=row[0], avatar=row[1], email=row[2], studyGoal=row[3], dailyGoal=row[4])
+    user.update(name=row[0], avatar=row[1], email=row[2], studyGoal=row[3], dailyGoal=row[4], emailVerified=row[5])
     return jresp({"ok": True, "user": user})
 
 
@@ -413,6 +544,7 @@ def change_password():
                     (bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode(), user["id"]))
         cur.execute("DELETE FROM auth_tokens WHERE user_id=%s AND token<>%s",
                     (user["id"], session_digest(request.cookies[SESSION_COOKIE])))
+        cur.execute("DELETE FROM account_links WHERE user_id=%s AND purpose='reset'", (user["id"],))
     return jresp({"ok": True})
 
 
@@ -592,6 +724,19 @@ def get_study_overview(cursor, user_id):
     )
     count, seconds = cursor.fetchone()
     cursor.execute(
+        """
+        SELECT (completed_at AT TIME ZONE 'America/Sao_Paulo')::date,
+               sum(jsonb_array_length(result->'answers'))
+          FROM study_sessions
+         WHERE user_id = %s
+           AND completed_at >= ((now() AT TIME ZONE 'America/Sao_Paulo')::date - 6)::timestamp
+                               AT TIME ZONE 'America/Sao_Paulo'
+         GROUP BY 1
+        """,
+        (user_id,),
+    )
+    daily_questions = {day.isoformat(): int(total) for day, total in cursor}
+    cursor.execute(
         "SELECT session_id, completed_at, result FROM study_sessions WHERE user_id = %s "
         "ORDER BY completed_at DESC, session_id DESC LIMIT 5",
         (user_id,),
@@ -607,7 +752,7 @@ def get_study_overview(cursor, user_id):
     return {
         "items": items, "mistakes": mistakes, "recent": recent,
         "latestExam": summarize_study_session(latest) if latest else None,
-        "count": count, "seconds": int(seconds),
+        "count": count, "seconds": int(seconds), "dailyQuestions": daily_questions,
     }
 
 

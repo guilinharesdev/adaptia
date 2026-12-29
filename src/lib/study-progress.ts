@@ -35,6 +35,7 @@ export interface StudySessionSummary extends Omit<StudySession, 'answers'> {
 }
 
 export interface StudyOverview {
+  dailyQuestions?: Record<string, number>
   items: Array<Pick<StudyAnswer, 'questionId' | 'subject' | 'topic' | 'difficulty' | 'options'> & {
     attempts: number
     correct: number

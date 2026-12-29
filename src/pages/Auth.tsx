@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { useAuth } from '../hooks/useAuth'
+import { apiRequest, useAuth } from '../hooks/useAuth'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Input, Label } from '../components/ui/Input'
@@ -145,6 +145,9 @@ export function Auth() {
     setError(null)
     try {
       await register(data.name, data.email, data.password)
+      void apiRequest('/api/account/link/verify', { method: 'POST' }).catch(() => {
+        // A confirmação pode ser solicitada novamente no perfil.
+      })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao criar conta. Tente novamente.')
     }

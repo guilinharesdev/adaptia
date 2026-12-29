@@ -3,9 +3,10 @@
 import { useState, useEffect } from 'react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { SUBJECTS, MOCK_USER } from '../lib/utils'
+import { getQuestionsBySubject } from '../lib/questions'
 import { getUserData, getSubjectIcon, getSubjectColor, getSubjectName, SUBJECT_ICONS } from '../lib/user-data'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -43,34 +44,36 @@ const STUDY_MODES = [
   { id: 'custom', name: 'Personalizado', desc: 'Você escolhe matéria, tópico e dificuldade', icon: Settings, color: 'purple', recommended: false },
 ]
 
-const TOPICS_BY_SUBJECT = {
-  mat: ['Porcentagem', 'Regra de Três', 'Funções', 'Geometria Plana', 'Geometria Espacial', 'Probabilidade', 'Estatística', 'Análise Combinatória', 'Equações', 'Logaritmos'],
-  fis: ['Cinemática', 'Dinâmica', 'Trabalho e Energia', 'Eletrostática', 'Eletrodinâmica', 'Ondas', 'Óptica', 'Termodinâmica', 'Hidrostática', 'Física Moderna'],
-  qui: ['Estequiometria', 'Soluções', 'Ácidos e Bases', 'Eletroquímica', 'Química Orgânica', 'Ligações Químicas', 'Termoquímica', 'Cinética Química', 'Equilíbrio', 'Química Ambiental'],
-  bio: ['Citologia', 'Genética', 'Evolução', 'Ecologia', 'Fisiologia Humana', 'Botânica', 'Zoologia', 'Biologia Molecular', 'Biotech', 'Parasitologia'],
-  lin: ['Interpretação', 'Gramática', 'Redação', 'Literatura', 'Língua Inglesa', 'Língua Espanhola', 'Semântica', 'Sintaxe', 'Morfologia', 'Fonologia'],
-  hum: ['História do Brasil', 'História Geral', 'Geografia do Brasil', 'Geografia Geral', 'Filosofia', 'Sociologia', 'Geopolítica', 'Economia', 'Direitos Humanos', 'Meio Ambiente'],
-}
-
 export function Estudar() {
   gsap.registerPlugin(ScrollTrigger)
 
   const { user } = useAuth()
   const navigate = useNavigate()
-  const [activeMode, setActiveMode] = useState('adaptive')
-  const [activeSubject, setActiveSubject] = useState<(typeof SUBJECTS)[number]['id']>('mat')
-  const [selectedTopics, setSelectedTopics] = useState<string[]>([])
+  const focus = useLocation().state?.focus
+  const focusSubject = SUBJECTS.find(subject => subject.id === focus?.subject)?.id
+  const focusTopic = focusSubject && getQuestionsBySubject(focusSubject)
+    .find(question => question.topic === focus?.topic)?.topic
+  const [activeMode, setActiveMode] = useState(focusTopic ? 'custom' : 'adaptive')
+  const [activeSubject, setActiveSubject] = useState<(typeof SUBJECTS)[number]['id']>(focusSubject ?? 'mat')
+  const [selectedTopics, setSelectedTopics] = useState<string[]>(focusTopic ? [focusTopic] : [])
+  const [topicSearch, setTopicSearch] = useState('')
   const [questionCount, setQuestionCount] = useState(10)
   const [difficulty, setDifficulty] = useState<'mixed' | 'easy' | 'medium' | 'hard'>('mixed')
-  const [isStarting, setIsStarting] = useState(false)
   const [mounted, setMounted] = useState(false)
 
   // Get real user data
   const userData = getUserData(user)
   const { topics: topicPerformance, reviews } = userData
   const weakTopics = topicPerformance.filter(t => t.state === 'weak')
+  const practiceFocus = [...weakTopics].sort((a, b) => a.theta - b.theta).find(topic => {
+    const subject = SUBJECTS.find(item => item.id === topic.subject)
+    return subject && getQuestionsBySubject(subject.id).some(question => question.topic === topic.topic)
+  })
   const currentSubject = SUBJECTS.find(s => s.id === activeSubject)
-  const subjectTopics = TOPICS_BY_SUBJECT[activeSubject as keyof typeof TOPICS_BY_SUBJECT] || []
+  const subjectTopics = [...new Set(getQuestionsBySubject(activeSubject).map(question => question.topic))]
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+  const visibleTopics = subjectTopics.filter(topic => normalize(topic).includes(normalize(topicSearch.trim())))
   const subjectWeakTopics = weakTopics.filter(w => w.subject === activeSubject)
 
   useEffect(() => {
@@ -83,19 +86,16 @@ export function Estudar() {
     return () => ctx.revert()
   }, [])
 
-  const handleStartSession = async () => {
-    setIsStarting(true)
-    await new Promise(r => setTimeout(r, 800))
-    setIsStarting(false)
+  const handleStartSession = (mode = activeMode) => {
     let topics = selectedTopics
-    if (activeMode === 'adaptive' && topics.length === 0) {
+    if (mode === 'adaptive' && topics.length === 0) {
       // Modo adaptativo sem tópicos escolhidos: foca nos mais fracos (θ mais baixo),
       // ou seja, onde há maior ganho esperado com prática direcionada.
-      const sorted = [...subjectWeakTopics].sort((a, b) => a.theta - b.theta)
+      const sorted = subjectWeakTopics.filter(topic => subjectTopics.includes(topic.topic)).sort((a, b) => a.theta - b.theta)
       topics = sorted.slice(0, 3).map(w => w.topic)
       if (topics.length === 0) topics = subjectTopics
     }
-    navigate('/quiz', { state: { mode: activeMode, subject: activeSubject, topics, count: questionCount, difficulty } })
+    navigate('/quiz', { state: { mode, subject: activeSubject, topics, count: questionCount, difficulty } })
   }
 
   const toggleTopic = (topic: string) => {
@@ -200,7 +200,7 @@ export function Estudar() {
             return (
               <button
                 key={subject.id}
-                onClick={() => { setActiveSubject(subject.id); setSelectedTopics([]); }}
+                onClick={() => { setActiveSubject(subject.id); setSelectedTopics([]); setTopicSearch(''); }}
                 className={cn(
                   'subject-btn card-interactive p-4 text-center relative overflow-hidden group',
                   activeSubject === subject.id
@@ -233,9 +233,12 @@ export function Estudar() {
                   <ChevronDown className="w-4 h-4 ml-1 transition-transform group-hover:rotate-180" />
                 </Button>
               </div>
+              <input type="search" aria-label="Buscar assunto" placeholder="Buscar assunto" value={topicSearch}
+                onChange={event => setTopicSearch(event.target.value)}
+                className="w-full rounded-lg border border-border bg-bg-soft px-3 py-2 text-text" />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {subjectTopics.map((topic) => {
+                {visibleTopics.map((topic) => {
                   const weak = subjectWeakTopics.find(w => w.topic === topic)
                   const isWeak = !!weak
                   return (
@@ -400,20 +403,11 @@ export function Estudar() {
               <Button
                 size="lg"
                 className="w-full group"
-                onClick={handleStartSession}
-                disabled={isStarting || (activeMode === 'custom' && selectedTopics.length === 0)}
+                onClick={() => handleStartSession()}
+                disabled={activeMode === 'custom' && selectedTopics.length === 0}
               >
-                {isStarting ? (
-                  <>
-                    <svg className="animate-spin h-5 w-5 mr-2" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" fill="none" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" /></svg>
-                    Preparando...
-                  </>
-                ) : (
-                  <>
-                    <PlayCircle className="w-5 h-5 mr-2 group-hover:scale-110 transition-transform" />
-                    Iniciar Sessão de {questionCount} Questões
-                  </>
-                )}
+                <PlayCircle className="w-5 h-5 mr-2 group-hover:scale-110 transition-transform" />
+                Iniciar Sessão de {questionCount} Questões
               </Button>
               <p className="text-center text-ui-xs text-text-muted mt-3">
                 Modo: <strong>{STUDY_MODES.find(m => m.id === activeMode)?.name}</strong> •
@@ -445,7 +439,7 @@ export function Estudar() {
                 <p className="text-ui-sm text-text-muted">IA escolhe tudo: tópico, dificuldade, ordem. Ideal para progresso contínuo.</p>
               </div>
             </div>
-            <Button variant="ghost" className="mt-4 w-full group" onClick={() => { setActiveMode('adaptive'); handleStartSession(); }}>
+            <Button variant="ghost" className="mt-4 w-full group" onClick={() => handleStartSession('adaptive')}>
               <Zap className="w-4 h-4 mr-2 group-hover:scale-110 transition-transform" /> Iniciar Agora
             </Button>
           </Card>
@@ -458,10 +452,15 @@ export function Estudar() {
               </div>
               <div className="relative flex-1">
                 <h3 className="font-medium text-text mb-1 group-hover:text-accent-blue transition-colors">Correção de Falhas</h3>
-                <p className="text-ui-sm text-text-muted">Foco total no seu tópico mais fraco: {weakTopics[0]?.topic || '—'}</p>
+                <p className="text-ui-sm text-text-muted">{practiceFocus ? practiceFocus.topic : 'Disponível após praticar um tópico.'}</p>
               </div>
             </div>
-            <Button variant="ghost" className="mt-4 w-full group" onClick={() => { setActiveMode('weakness'); handleStartSession(); }}>
+            <Button variant="ghost" disabled={!practiceFocus} className="mt-4 w-full group" onClick={() => {
+              if (practiceFocus) navigate('/quiz', { state: {
+                mode: 'weakness', subject: practiceFocus.subject, topics: [practiceFocus.topic],
+                count: questionCount, difficulty: 'mixed',
+              } })
+            }}>
               <Target className="w-4 h-4 mr-2 group-hover:scale-110 transition-transform" /> Corrigir Agora
             </Button>
           </Card>
