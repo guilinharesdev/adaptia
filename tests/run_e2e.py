@@ -39,6 +39,7 @@ def request_api(base, path, method='GET', data=None, token=None, csrf=True):
 
 
 def verify_api(base):
+    assert request_api(base, '/api/ping')[1]['name'] == 'neon'
     assert request_api(base, '/api/admin/overview')[0] == 401
     credentials = {'email': 'api-etapa2@example.invalid', 'password': 'SenhaDeTeste123'}
     account = {'name': 'Teste API', **credentials}
@@ -321,7 +322,8 @@ def main():
         (directory / 'dist').symlink_to(root / 'dist', target_is_directory=True)
         env = {
             key: value for key, value in os.environ.items()
-            if key not in {'DATABASE_URL', 'ADAPTIA_SECURE_COOKIES', 'ADAPTIA_TRUSTED_PROXIES'}
+            if key not in {'DATABASE_URL', 'ADAPTIA_SECURE_COOKIES', 'ADAPTIA_TRUSTED_PROXIES',
+                           'NEON_SECURE_COOKIES', 'NEON_TRUSTED_PROXIES'}
         }
         subprocess.run([sys.executable, '-m', 'flask', '--app', 'server', 'init-db'], cwd=backend, env=env, check=True)
         with socket.socket() as listener:

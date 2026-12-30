@@ -5,6 +5,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { apiRequest, useAuth } from '../hooks/useAuth'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { NeonBrand } from '../components/NeonBrand'
 import { Input, Label } from '../components/ui/Input'
 import { cn } from '../lib/utils'
 import { LineGridStatic } from '../components/visual/LineGrid'
@@ -15,7 +16,6 @@ import {
   User,
   Eye,
   EyeOff,
-  Sparkles,
   ArrowLeft,
   ArrowRight,
   BarChart3,
@@ -134,12 +134,9 @@ export function Auth() {
         <Link
           to="/"
           className="inline-flex min-h-11 w-fit items-center gap-3 rounded-md font-display text-lg font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue"
-          aria-label="Voltar para página inicial"
+          aria-label="Voltar para a página inicial da NEON"
         >
-          <span className="grid h-9 w-9 place-items-center rounded-radius-md bg-accent-blue text-white dark:text-slate-950">
-            <Sparkles className="h-5 w-5" aria-hidden="true" />
-          </span>
-          AdaptIA
+          <NeonBrand />
           <ArrowLeft className="ml-2 h-4 w-4 text-text-muted" aria-hidden="true" />
         </Link>
 

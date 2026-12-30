@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
     publicDir: 'public',
     build: {
       outDir: 'dist',
-      sourcemap: env.ADAPTIA_SOURCEMAPS === '1',
+      sourcemap: (env.NEON_SOURCEMAPS ?? env.ADAPTIA_SOURCEMAPS) === '1',
       rollupOptions: {
         output: {
           manualChunks: {
@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3000,
       proxy: {
-        '/api': env.ADAPTIA_API_TARGET || 'http://127.0.0.1:5000',
+        '/api': env.NEON_API_TARGET || env.ADAPTIA_API_TARGET || 'http://127.0.0.1:5000',
       },
       watch: {
         ignored: ['**/node_modules/**', '**/venv_iris/**', '**/.git/**'],

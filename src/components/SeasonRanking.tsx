@@ -77,7 +77,7 @@ export function SeasonRanking({ accountId }: { accountId?: string }) {
 
   return (
     <Card variant="gradient-border" padding="lg" className="space-y-4">
-      <h2 className="font-display text-display-sm">Temporadas AdaptIA</h2>
+      <h2 className="font-display text-display-sm">Temporadas NEON</h2>
       {error ? (
         <div className="space-y-2">
           <p role="alert">{error}</p>

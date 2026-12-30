@@ -1,5 +1,5 @@
 /**
- * AdaptIA - Questões ENEM Oficiais (ingestão automática via API enem.dev)
+ * NEON - Questões ENEM Oficiais (ingestão automática via API enem.dev)
  * Fonte: https://api.enem.dev/v1 (enem.dev API)
  * Licença: GPL-2.0 | Domínio público (Art. 8º, Lei 9.610/98)
  * Gerado automaticamente - NÃO EDITAR MANUALMENTE

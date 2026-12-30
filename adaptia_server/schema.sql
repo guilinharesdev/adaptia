@@ -1,4 +1,4 @@
--- schema.sql — AdaptIA · PostgreSQL
+-- schema.sql — NEON · PostgreSQL
 -- Aplicado pelo comando Flask init-db (idempotente).
 
 CREATE TABLE IF NOT EXISTS users (

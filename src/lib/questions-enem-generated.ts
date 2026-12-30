@@ -1,5 +1,5 @@
 /**
- * AdaptIA - Questões ENEM Oficiais (via desafio_enem GitHub)
+ * NEON - Questões ENEM Oficiais (via desafio_enem GitHub)
  * Fonte: https://github.com/Alexsantossp71/desafio_enem
  * Anos: 2009-2023 | ~1.868 questões oficiais do INEP
  * Domínio público (Art. 8º, Lei 9.610/98)

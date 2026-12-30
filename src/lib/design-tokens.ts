@@ -1,5 +1,5 @@
 /**
- * Design Tokens - AdaptIA
+ * Design Tokens - NEON
  * Single source of truth for design values used in both CSS and TypeScript
  */
 
@@ -19,15 +19,15 @@ export const colors = {
       subtle: '#94A3B8',
     },
     accent: {
-      blue: '#0052CC',
-      blueHover: '#003D99',
+      blue: '#17458F',
+      blueHover: '#10356F',
       blueLight: '#E8F0FE',
-      blueGlow: 'rgba(0, 82, 204, 0.2)',
+      blueGlow: 'rgba(23, 69, 143, 0.2)',
     },
     border: {
       DEFAULT: '#E2E8F0',
       strong: '#CBD5E1',
-      focus: '#0052CC',
+      focus: '#17458F',
     },
   },
 

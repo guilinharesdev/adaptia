@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Ingestão SAT a partir do repositório developerstoicedu-lang/sat-question-bank
-Gera arquivo TypeScript compatível com o AdaptIA.
+Gera arquivo TypeScript compatível com o NEON.
 
 Fonte: https://github.com/developerstoicedu-lang/sat-question-bank
 ~3.770 questões oficiais do College Board (SAT digital)
@@ -21,7 +21,7 @@ from urllib.request import urlopen, Request
 
 SAT_URL = "https://raw.githubusercontent.com/developerstoicedu-lang/sat-question-bank/main/questions.json"
 
-# Mapeamento domain -> subject_id do AdaptIA
+# Mapeamento domain -> subject_id do NEON
 DOMAIN_TO_SUBJECT = {
     'Information and Ideas': 'lin',
     'Craft and Structure': 'lin',
@@ -159,7 +159,7 @@ def load_sat_questions(url):
 def generate_ts_file(questions_by_section, output_path):
     lines = []
     lines.append("/**")
-    lines.append(" * AdaptIA - Questões SAT Oficiais (via sat-question-bank GitHub)")
+    lines.append(" * NEON - Questões SAT Oficiais (via sat-question-bank GitHub)")
     lines.append(" * Fonte: https://github.com/developerstoicedu-lang/sat-question-bank")
     lines.append(" * College Board SAT Suite Educator Question Bank (espelho oficial)")
     lines.append(" * ~3.770 questões | Reading & Writing + Math")

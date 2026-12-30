@@ -4,6 +4,7 @@ import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { cn } from '../lib/utils'
 import { cssVars } from '../lib/design-tokens'
+import { NeonBrand } from './NeonBrand'
 import {
   LayoutDashboard,
   BookOpen,
@@ -16,7 +17,6 @@ import {
   X,
   ChevronDown,
   Zap,
-  Brain,
   Target,
   Users,
   Sun,
@@ -116,17 +116,11 @@ export function Layout() {
       >
         <div className="flex flex-col h-full">
           {/* Logo */}
-          <div className="flex items-center gap-3 p-6 border-b border-border flex-shrink-0">
-            <div className="relative">
-              <div className="w-10 h-10 rounded-radius-md bg-gradient-to-br from-accent-blue to-accent-blue-hover flex items-center justify-center shadow-glow-blue">
-                <Brain className="w-6 h-6 text-white" />
-              </div>
-              <span className="absolute -bottom-1 -right-1 w-3 h-3 bg-accent-blue-hover rounded-full border-2 border-bg" />
-            </div>
-            <div>
-              <h1 className="font-display text-display-sm text-text">AdaptIA</h1>
-              <p className="text-ui-xs text-text-muted">Estudos Adaptativos</p>
-            </div>
+          <div className="space-y-2 p-6 border-b border-border flex-shrink-0">
+            <NavLink to="/dashboard" className="inline-flex" aria-label="NEON — Início">
+              <NeonBrand />
+            </NavLink>
+            <p className="text-ui-xs text-text-muted">Estudos adaptativos</p>
           </div>
 
           {/* Navigation */}
@@ -254,8 +248,11 @@ export function Layout() {
         <header className={headerClass}>
           <div className="container-custom h-full flex items-center justify-between">
             <div className="flex items-center gap-4">
+              <NavLink to="/dashboard" className="inline-flex lg:hidden" aria-label="NEON — Início">
+                <NeonBrand compact />
+              </NavLink>
               <h2 className="font-display text-display-sm text-text hidden sm:block">
-                {NAV_ITEMS.find((i) => i.path === location.pathname)?.label || 'AdaptIA'}
+                {NAV_ITEMS.find((i) => i.path === location.pathname)?.label || 'NEON'}
               </h2>
               {isDemo && <span className="text-ui-xs text-text-muted">Demonstração</span>}
             </div>

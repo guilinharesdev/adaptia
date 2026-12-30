@@ -119,6 +119,7 @@ async function main() {
     await go('/estudar')
     await onPage('/login')
     await enabled('#email-login')
+    await wait("document.title.startsWith('NEON') && document.querySelector('img[alt=NEON]')?.naturalWidth > 0")
     await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
     await wait("innerWidth === 390 && getComputedStyle(document.querySelector('.auth-journey')).display === 'none'")
     assert.equal(await run('document.documentElement.scrollWidth'), 390)
@@ -216,7 +217,7 @@ async function main() {
     await go('/ranking')
     await onPage('/ranking')
     await wait(`Boolean(document.querySelector('select option')) &&
-      document.body.textContent.includes('Temporadas AdaptIA')`)
+      document.body.textContent.includes('Temporadas NEON')`)
     await wait(`Boolean(document.querySelector('[aria-label="Missão da temporada"]'))`)
     await wait(`document.querySelectorAll('[aria-label="Capítulos da missão"] li').length >= 2`)
     const seasonLayout = `(() => {

@@ -1,5 +1,5 @@
 /**
- * AdaptIA - Questões SAT Oficiais (via sat-question-bank GitHub)
+ * NEON - Questões SAT Oficiais (via sat-question-bank GitHub)
  * Fonte: https://github.com/developerstoicedu-lang/sat-question-bank
  * College Board SAT Suite Educator Question Bank (espelho oficial)
  * ~3.770 questões | Reading & Writing + Math

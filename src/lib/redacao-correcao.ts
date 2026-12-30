@@ -1,5 +1,5 @@
 // ============================================================================
-// AdaptIA — Motor de Correção de Redação ENEM
+// NEON — Motor de Correção de Redação ENEM
 //
 // Implementa as 5 competências oficiais do ENEM (0 a 200 cada, total 0 a 1000),
 // regras eliminatórias (nota zero), heurísticas de correção e feedback

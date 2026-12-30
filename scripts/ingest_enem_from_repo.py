@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Ingestão ENEM a partir do repositório local clonado (Alexsantossp71/desafio_enem)
-Gera arquivo TypeScript compatível com o AdaptIA.
+Gera arquivo TypeScript compatível com o NEON.
 
 Estrutura da fonte:
   public/<ano>/questions/<numero>/details.json
@@ -33,7 +33,7 @@ DISCIPLINE_TO_AREA = {
     'matematica': 'MT',
 }
 
-# Mapeamento area -> subject_id do AdaptIA
+# Mapeamento area -> subject_id do NEON
 AREA_TO_SUBJECT = {
     'LC': 'lin',      # Linguagens
     'CH': 'hum',      # Humanas
@@ -171,7 +171,7 @@ def load_enem_questions(repo_path):
 def generate_ts_file(questions_by_area, output_path):
     lines = []
     lines.append("/**")
-    lines.append(" * AdaptIA - Questões ENEM Oficiais (via desafio_enem GitHub)")
+    lines.append(" * NEON - Questões ENEM Oficiais (via desafio_enem GitHub)")
     lines.append(" * Fonte: https://github.com/Alexsantossp71/desafio_enem")
     lines.append(" * Anos: 2009-2023 | ~1.868 questões oficiais do INEP")
     lines.append(" * Domínio público (Art. 8º, Lei 9.610/98)")

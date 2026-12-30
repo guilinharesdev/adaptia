@@ -1,6 +1,6 @@
-# AdaptIA
+# NEON
 
-Plataforma de estudos para ENEM e SAT com frontend React e TypeScript, API Flask e PostgreSQL.
+**Neural Educational Optimization Network** é uma plataforma de estudos para ENEM e SAT com frontend React e TypeScript, API Flask e PostgreSQL.
 
 ## Desenvolvimento local
 
@@ -28,7 +28,7 @@ npm ci
 npm run dev
 ```
 
-Abra [http://localhost:3000](http://localhost:3000). O Vite encaminha requisições `/api` ao Flask em `http://127.0.0.1:5000`. Se a API estiver em outra porta, defina `ADAPTIA_API_TARGET` ao iniciar o Vite.
+Abra [http://localhost:3000](http://localhost:3000). O Vite encaminha requisições `/api` ao Flask em `http://127.0.0.1:5000`. Se a API estiver em outra porta, defina `NEON_API_TARGET` ao iniciar o Vite.
 
 ## Build e execução com Flask
 
@@ -47,9 +47,10 @@ esse arquivo a partir do banco de questões da mesma versão do frontend para
 conferir as respostas e calcular XP e medalhas.
 
 Sirva o frontend e `/api` sob o mesmo endereço público. Em produção, use HTTPS e defina
-`ADAPTIA_SECURE_COOKIES=1`. Atrás de um proxy reverso controlado pela hospedagem,
-defina `ADAPTIA_TRUSTED_PROXIES` com o número exato de proxies que acrescentam
+`NEON_SECURE_COOKIES=1`. Atrás de um proxy reverso controlado pela hospedagem,
+defina `NEON_TRUSTED_PROXIES` com o número exato de proxies que acrescentam
 o IP do cliente em `X-Forwarded-For`. O padrão usa o IP da conexão direta.
+As variáveis legadas com prefixo `ADAPTIA_` continuam aceitas nos deploys existentes.
 
 ## Atualização do banco
 
@@ -69,7 +70,7 @@ elas já tiverem recebido pontos. A contagem começa após esta atualização.
 ## Painel administrativo
 
 Depois de atualizar o banco com `init-db`, autorize uma conta existente pelo
-ambiente que aponta para o PostgreSQL do AdaptIA:
+ambiente que aponta para o PostgreSQL da NEON:
 
 ```bash
 python -m flask --app adaptia_server.server admin-access grant seu-email@exemplo.com
@@ -93,7 +94,7 @@ mostra métricas agregadas e o catálogo de validação em modo de consulta.
 ## E-mails de conta
 
 Para habilitar recuperação de senha e confirmação de e-mail, configure no
-Render `ADAPTIA_PUBLIC_URL` com a URL HTTPS pública, `ADAPTIA_MAIL_FROM` com um
+Render `NEON_PUBLIC_URL` com a URL HTTPS pública, `NEON_MAIL_FROM` com um
 remetente de domínio verificado e `RESEND_API_KEY` com uma chave de envio.
 O `init-db` cria a tabela de links. A confirmação é opcional para entrar na
 plataforma e pode ser solicitada novamente pelo perfil.

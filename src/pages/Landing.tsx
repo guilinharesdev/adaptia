@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { VisualBackground } from '../components/visual'
+import { NeonBrand } from '../components/NeonBrand'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Badge } from '../components/ui/Badge'
@@ -16,7 +17,6 @@ import {
   Zap,
   Target,
   Trophy,
-  Users,
   BookOpen,
   ArrowRight,
   CheckCircle,
@@ -252,14 +252,8 @@ export function Landing() {
         {/* Navigation */}
         <header className="fixed top-0 left-0 right-0 z-40 bg-bg/95 backdrop-blur-xl border-b border-border">
           <div className="container-custom h-16 flex items-center justify-between">
-            <Link to="/" className="flex items-center gap-3" aria-label="AdaptIA - Início">
-              <div className="relative">
-                <div className="w-10 h-10 rounded-radius-md bg-gradient-to-br from-accent-blue to-accent-blue-hover flex items-center justify-center">
-                  <Brain className="w-6 h-6 text-white" />
-                </div>
-                <span className="absolute -bottom-1 -right-1 w-3 h-3 bg-accent-blue-hover rounded-full border-2 border-bg" />
-              </div>
-              <span className="font-display text-display-sm text-text">AdaptIA</span>
+            <Link to="/" className="inline-flex items-center" aria-label="NEON — Início">
+              <NeonBrand />
             </Link>
             <nav className="hidden md:flex items-center gap-6">
               <Link to="#features" className="text-ui-sm text-text-muted hover:text-text transition-colors">Funcionalidades</Link>
@@ -292,7 +286,7 @@ export function Landing() {
               </h1>
 
               <p className="text-ui-lg text-text-muted max-w-2xl mx-auto mb-10 animate-fade-in">
-                A AdaptIA mede seu nível e velocidade de aprendizado a cada resposta,
+                A NEON mede seu nível e velocidade de aprendizado a cada resposta,
                 ajusta a dificuldade em tempo real e agenda revisões no momento certo
                 para você não esquecer. Tudo roda no seu navegador — seus dados ficam só com você.
               </p>
@@ -343,7 +337,7 @@ export function Landing() {
                       <Brain className="w-12 h-12 text-white" />
                     </div>
                     <h3 className="font-display text-display-md text-text mb-2">Visualização Interativa</h3>
-                    <p className="text-text-muted mb-6">6 matérias orbitando o núcleo AdaptIA</p>
+                    <p className="text-text-muted mb-6">6 matérias orbitando o núcleo NEON</p>
                     <div className="flex items-center justify-center gap-4 text-ui-xs text-text-muted">
                       <kbd className="px-2 py-1 bg-bg-soft rounded-radius-sm border border-border"><MousePointer className="w-3 h-3" /></kbd>
                       <span>Mova o mouse para interagir</span>
@@ -469,7 +463,7 @@ export function Landing() {
             <div className="section-header">
               <Badge variant="primary">Resultados Reais</Badge>
               <h2 className="section-title">O que nossos alunos dizem</h2>
-              <p className="section-subtitle">Histórias de quem conquistou a aprovação com a AdaptIA</p>
+              <p className="section-subtitle">Histórias de quem conquistou a aprovação com a NEON</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -532,12 +526,10 @@ export function Landing() {
           <div className="container-custom">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-12">
               <div className="md:col-span-2">
-                <Link to="/" className="flex items-center gap-3 mb-4" aria-label="AdaptIA - Início">
-                  <div className="w-10 h-10 rounded-radius-md bg-gradient-to-br from-accent-blue to-accent-blue-hover flex items-center justify-center">
-                    <Brain className="w-6 h-6 text-white" />
-                  </div>
-                  <span className="font-display text-display-sm text-text">AdaptIA</span>
+                <Link to="/" className="mb-4 inline-flex" aria-label="NEON — Início">
+                  <NeonBrand />
                 </Link>
+                <p className="mb-2 text-sm text-text-muted">Neural Educational Optimization Network</p>
                 <p className="text-ui-base text-text-muted max-w-sm">
                   A plataforma de estudos adaptativa que usa IA para personalizar seu caminho até a aprovação.
                   ENEM, SAT, vestibulares — estude no seu ritmo.
@@ -564,18 +556,7 @@ export function Landing() {
             </div>
             <Separator />
             <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-ui-sm text-text-muted">
-              <p>© 2024 AdaptIA. Todos os direitos reservados.</p>
-              <div className="flex items-center gap-6">
-                <a href="https://github.com/adaptia" target="_blank" rel="noopener" className="hover:text-accent-blue transition-colors" aria-label="GitHub">
-                  <ExternalLink className="w-4 h-4" />
-                </a>
-                <a href="https://twitter.com/adaptia" target="_blank" rel="noopener" className="hover:text-accent-blue transition-colors" aria-label="Twitter">
-                  <Globe className="w-4 h-4" />
-                </a>
-                <a href="https://linkedin.com/company/adaptia" target="_blank" rel="noopener" className="hover:text-accent-blue transition-colors" aria-label="LinkedIn">
-                  <Users className="w-4 h-4" />
-                </a>
-              </div>
+              <p>© {new Date().getFullYear()} NEON. Todos os direitos reservados.</p>
             </div>
           </div>
         </footer>

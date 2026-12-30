@@ -1,5 +1,5 @@
 /**
- * AdaptIA - Banco de Questões Completo (CONSOLIDADO)
+ * NEON - Banco de Questões Completo (CONSOLIDADO)
  *
  * Este arquivo consolida:
  *  - ABA ESTUDAR: Questões revisadas por matéria/tópico (Matemática, Física, Química,

@@ -1,5 +1,5 @@
 """
-AdaptIA — backend de cadastro, gamificação e ranking.
+NEON — backend de cadastro, gamificação e ranking.
 Flask + PostgreSQL (psycopg2) + bcrypt.
 
 Como funciona:
@@ -10,7 +10,7 @@ Como funciona:
 Sem DATABASE_URL configurada, o servidor usa um PostgreSQL embutido
 (pacote opcional `pgserver`) criado em ./pgdata — zero configuração para testar.
 Em produção, defina DATABASE_URL (Neon, Supabase, Render, RDS...):
-  $ DATABASE_URL=postgres://usuario:senha@host:5432/adaptia python server.py
+  $ DATABASE_URL=postgres://usuario:senha@host:5432/neon_education python server.py
 """
 import os
 import re
@@ -43,18 +43,25 @@ DATA_DIR = BASE_DIR / "pgdata"          # PostgreSQL embutido (fallback)
 PORT = int(os.environ.get("PORT", "5000"))
 
 app = Flask(__name__, static_folder=None)
-trusted_proxies = int(os.environ.get("ADAPTIA_TRUSTED_PROXIES", "0"))
+
+
+def neon_setting(name, default=""):
+    return os.environ.get(f"NEON_{name}", os.environ.get(f"ADAPTIA_{name}", default))
+
+
+trusted_proxies = int(neon_setting("TRUSTED_PROXIES", "0"))
 if trusted_proxies > 0:
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=trusted_proxies)
 
 SESSION_COOKIE = "adaptia_session"
-SECURE_COOKIES = os.environ.get("ADAPTIA_SECURE_COOKIES") == "1"
+SECURE_COOKIES = neon_setting("SECURE_COOKIES") == "1"
 AUTH_WINDOW = 900
 
 @app.before_request
 def protect_api_writes():
     # Cross-origin browsers cannot send this header without a successful CORS preflight.
     if (request.path.startswith("/api/") and request.method in {"POST", "PUT", "PATCH", "DELETE"}
+            and request.headers.get("X-NEON-Request") != "1"
             and request.headers.get("X-AdaptIA-Request") != "1"):
         return jresp({"error": "Origem da requisição não autorizada."}, 403)
 
@@ -315,7 +322,7 @@ def frontend(page=""):
 
 @app.get("/api/ping")
 def ping():
-    return jresp({"ok": True, "name": "adaptia", "time": datetime.now(timezone.utc).isoformat()})
+    return jresp({"ok": True, "name": "neon", "time": datetime.now(timezone.utc).isoformat()})
 
 
 @app.post("/api/register")
@@ -371,8 +378,8 @@ def request_account_link(purpose):
     limited = consume_auth_attempt("email-" + purpose, 5)
     if limited:
         return limited
-    origin = (os.environ.get("ADAPTIA_PUBLIC_URL") or "").rstrip("/")
-    sender = os.environ.get("ADAPTIA_MAIL_FROM")
+    origin = neon_setting("PUBLIC_URL").rstrip("/")
+    sender = neon_setting("MAIL_FROM")
     key = os.environ.get("RESEND_API_KEY")
     parsed = urlsplit(origin)
     if not sender or not key or parsed.scheme != "https" or not parsed.hostname or parsed.path or parsed.query or parsed.fragment:
@@ -399,14 +406,14 @@ def request_account_link(purpose):
                 "digest=excluded.digest, expires_at=excluded.expires_at",
                 (row[0], purpose, email, session_digest(token)))
     if row:
-        subject = "Redefina sua senha do AdaptIA" if purpose == "reset" else "Confirme seu e-mail no AdaptIA"
+        subject = "Redefina sua senha da NEON" if purpose == "reset" else "Confirme seu e-mail na NEON"
         link = f"{origin}/recuperar-conta#{purpose}={token}"
         payload = {"from": sender, "to": [email], "subject": subject,
                    "text": f"{subject}\n\n{link}\n\nO link expira em 30 minutos."}
         try:
             with urlopen(Request("https://api.resend.com/emails", data=json.dumps(payload).encode(),
                                  headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
-                                          "User-Agent": "AdaptIA/1.0"}), timeout=5):
+                                          "User-Agent": "NEON/1.0"}), timeout=5):
                 pass
         except (OSError, ValueError):
             app.logger.warning("Falha no envio de e-mail de conta.")
@@ -1040,7 +1047,7 @@ def get_competition():
 
 # ------------------------------------------------------------------ go!
 if __name__ == "__main__":
-    print(f"\n  AdaptIA server → http://0.0.0.0:{PORT}")
+    print(f"\n  NEON server → http://0.0.0.0:{PORT}")
     print(f"  PostgreSQL: {'externo (DATABASE_URL)' if os.environ.get('DATABASE_URL') else 'embutido (./pgdata)'}")
     print("  Compartilhe com outras pessoas da sua rede: http://SEU_IP:" + str(PORT) + "\n")
     app.run(host="0.0.0.0", port=PORT, debug=False)

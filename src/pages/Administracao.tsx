@@ -55,7 +55,7 @@ export default function Administracao() {
       <header className="flex flex-wrap justify-between gap-3">
         <div>
           <h1 className="font-display text-display-lg">Administração</h1>
-          <p className="text-text-muted">Visão de uso e catálogo do AdaptIA.</p>
+          <p className="text-text-muted">Visão de uso e catálogo da NEON.</p>
         </div>
         <Button variant="secondary" onClick={refreshOverview} disabled={!overview && !error}>Atualizar dados</Button>
       </header>

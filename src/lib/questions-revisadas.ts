@@ -1,5 +1,5 @@
 /**
- * AdaptIA - Questões Revisadas (Agentes 3 + 4)
+ * NEON - Questões Revisadas (Agentes 3 + 4)
  *
  * Este arquivo contém questões revisadas segundo o framework de qualidade:
  *  1. Formato adequado: id, subject, topic, difficulty, text, options[], answer (0-based), explanation

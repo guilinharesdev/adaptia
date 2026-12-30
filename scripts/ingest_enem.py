@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Script de ingestão de questões ENEM da API enem.dev
-Gera arquivo TypeScript compatível com o AdaptIA (questions.ts)
+Gera arquivo TypeScript compatível com o NEON (questions.ts)
 
 FONTES:
 - enem.dev API (https://api.enem.dev/v1) - questões oficiais ENEM 2009-2023
@@ -23,7 +23,7 @@ YEARS = [2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015, 2014, 2013, 2012,
 LIMIT_PER_PAGE = 100
 
 HEADERS = {
-    'User-Agent': 'AdaptIA-Questao-Importer/1.0',
+    'User-Agent': 'NEON-Questao-Importer/1.0',
     'Accept': 'application/json',
 }
 
@@ -158,7 +158,7 @@ def ts_escape(s):
 def generate_ts_file(questions_by_area, output_path):
     lines = []
     lines.append("/**")
-    lines.append(" * AdaptIA - Questões ENEM Oficiais (ingestão automática via API enem.dev)")
+    lines.append(" * NEON - Questões ENEM Oficiais (ingestão automática via API enem.dev)")
     lines.append(" * Fonte: https://api.enem.dev/v1 (enem.dev API)")
     lines.append(" * Licença: GPL-2.0 | Domínio público (Art. 8º, Lei 9.610/98)")
     lines.append(" * Gerado automaticamente - NÃO EDITAR MANUALMENTE")

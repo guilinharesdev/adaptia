@@ -1,5 +1,5 @@
 /**
- * AdaptIA — Teoria de Resposta ao Item (TRI / IRT)
+ * NEON — Teoria de Resposta ao Item (TRI / IRT)
  *
  * Implementa o modelo logístico de 3 parâmetros (3PL) usado para pontuação
  * adaptativa tanto no ENEM (Brasil) quanto no SAT Digital (College Board).

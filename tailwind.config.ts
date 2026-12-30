@@ -22,15 +22,15 @@ const config: Config = {
           subtle: '#94A3B8',    // slate-400
         },
         accent: {
-          blue: '#0052CC',      // primary blue
-          blueHover: '#003D99',
+          blue: '#17458F',      // NEON
+          blueHover: '#10356F',
           blueLight: '#E8F0FE', // blue-50 for backgrounds
-          blueGlow: '#0052CC33',
+          blueGlow: '#17458F33',
         },
         border: {
           DEFAULT: '#E2E8F0',   // slate-200
           strong: '#CBD5E1',    // slate-300
-          focus: '#0052CC',
+          focus: '#17458F',
         },
 
         // Dark mode overrides (applied via .dark class)

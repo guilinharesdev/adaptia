@@ -1,0 +1,45 @@
+.neon-brand {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  overflow: hidden;
+  vertical-align: middle;
+  mix-blend-mode: multiply;
+}
+
+.neon-brand-logo {
+  width: 7.5rem;
+  aspect-ratio: 4.58;
+}
+
+.neon-brand-symbol {
+  width: 2.125rem;
+  aspect-ratio: 1.315;
+}
+
+.neon-brand img {
+  position: absolute;
+  display: block;
+  height: auto;
+  max-width: none;
+}
+
+.neon-brand-logo img {
+  width: 130.6%;
+  left: -15.6%;
+  top: -51%;
+}
+
+.neon-brand-symbol img {
+  width: 164%;
+  left: -32%;
+  top: -55%;
+}
+
+.dark .neon-brand {
+  mix-blend-mode: screen;
+}
+
+.dark .neon-brand img {
+  filter: grayscale(1) invert(1) brightness(1.38);
+}
