@@ -16,7 +16,7 @@ import { Tabs, TabPanel } from '../components/ui/Tabs'
 import { Progress as CircularProgress } from '../components/ui/Progress'
 import { Skeleton } from '../components/ui/Skeleton'
 import { Separator } from '../components/ui/Separator'
-import { cn } from '../lib/utils'
+import { cn, iconTint } from '../lib/utils'
 import {
   Target,
   Trophy,
@@ -202,8 +202,8 @@ export function Simulados() {
                         <div key={area.id} className="p-4 bg-bg-soft rounded-radius-lg border border-border/50 hover:border-accent-blue/30 transition-colors group relative overflow-hidden">
                           <div className="absolute inset-0 bg-gradient-to-br from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                           <div className="relative flex items-center gap-3 mb-3">
-                            <div className={cn("w-10 h-10 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform", `bg-${area.color}/10`)}>
-                              <Icon className={cn("w-5 h-5", `text-${area.color}`)} />
+                            <div className="w-10 h-10 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(area.color)}>
+                              <Icon className="w-5 h-5" />
                             </div>
                           <div>
                             <h4 className="font-medium text-text group-hover:text-accent-blue transition-colors">{area.name}</h4>
@@ -413,8 +413,8 @@ export function Simulados() {
                       <div key={module.id} className={cn('p-4 rounded-radius-lg border transition-colors group relative overflow-hidden', i < 2 ? 'border-purple-500/30 bg-purple-500/5' : 'border-accent-blue/30 bg-accent-blue/5')}>
                         <div className="absolute inset-0 bg-gradient-to-br from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                         <div className="relative flex items-center gap-3 mb-3">
-                          <div className={cn("w-10 h-10 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform", `bg-${module.color}/10`)}>
-                            {module.icon && <module.icon className={cn("w-5 h-5", `text-${module.color}`)} />}
+                          <div className="w-10 h-10 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(module.color)}>
+                            {module.icon && <module.icon className="w-5 h-5" />}
                           </div>
                           <div className="relative flex-1">
                             <h4 className="font-medium text-text group-hover:text-accent-blue transition-colors">{module.name}</h4>
@@ -497,7 +497,7 @@ export function Simulados() {
 
             <div className="space-y-4">
               {simuladoHistory.map((sim, i) => {
-                const typeColor = sim.type === 'ENEM' ? 'accent-blue' : 'purple'
+                const typeColor = sim.type === 'ENEM' ? 'var(--accent-blue)' : '#7E22CE'
                 const TypeIcon = sim.type === 'ENEM' ? Target : Trophy
                 return (
                   <Card key={sim.id} variant="elevated" className="simulados-card group relative overflow-hidden">
@@ -505,8 +505,8 @@ export function Simulados() {
                     <div className="relative p-6">
                       <div className="relative flex items-center justify-between">
                         <div className="relative flex items-center gap-4">
-                          <div className={cn("w-12 h-12 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform", `bg-${typeColor}/10`)}>
-                            {TypeIcon && <TypeIcon className={cn("w-6 h-6", `text-${typeColor}`)} />}
+                          <div className="w-12 h-12 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(typeColor)}>
+                            {TypeIcon && <TypeIcon className="w-6 h-6" />}
                           </div>
                           <div className="relative">
                             <div className="flex items-center gap-3">

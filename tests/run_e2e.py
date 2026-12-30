@@ -201,6 +201,12 @@ def verify_static_assets(base):
     with urllib.request.urlopen(base, timeout=10) as response:
         assert response.headers['Cache-Control'] == 'no-cache'
         html = response.read().decode()
+    assert 'href="/neon-icon.svg"' in html
+    with urllib.request.urlopen(base + '/neon-icon.svg', timeout=10) as icon:
+        assert 'image/svg+xml' in icon.headers['Content-Type']
+        new_icon = icon.read()
+    with urllib.request.urlopen(base + '/favicon.svg', timeout=10) as legacy_icon:
+        assert legacy_icon.read() == new_icon
     path = re.search(r'<script[^>]+src="(/assets/[^"]+\.js)"', html)[1]
 
     def read_asset(encoding):

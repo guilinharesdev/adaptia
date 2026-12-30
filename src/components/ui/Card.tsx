@@ -54,12 +54,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
         'bg-white/70 dark:bg-bg-card/70 backdrop-blur-xl border border-white/20 dark:border-border/20',
         'hover:bg-white/90 dark:hover:bg-bg-card/90 hover:shadow-card-hover'
       ),
-      'gradient-border': cn(
-        'relative bg-bg-card',
-        'before:absolute before:inset-0 before:rounded-radius-lg before:p-[1px] before:-z-10',
-        'before:bg-gradient-to-r before:from-accent-blue before:to-accent-blue-hover',
-        'hover:before:from-accent-blue-hover hover:before:to-accent-blue'
-      ),
+      'gradient-border': 'card-gradient-border',
     }
 
     const paddings = {

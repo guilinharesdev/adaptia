@@ -4,9 +4,10 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     /* Light mode (default) */
     --bg: #FFFFFF;
-    --bg-soft: #F8FAFC;
+    --bg-soft: #F6F8FC;
     --bg-card: #FFFFFF;
     --bg-card-hover: #F1F5F9;
     --text: #0A0F1A;
@@ -167,6 +168,12 @@
   .card-interactive:hover {
     @apply -translate-y-1;
     box-shadow: var(--shadow-card-strong);
+  }
+
+  .card-gradient-border {
+    border: 1px solid transparent;
+    background: linear-gradient(var(--bg-card), var(--bg-card)) padding-box,
+      linear-gradient(135deg, var(--accent-blue), var(--border) 55%) border-box;
   }
 
   .card-glass {

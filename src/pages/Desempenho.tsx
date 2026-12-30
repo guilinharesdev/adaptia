@@ -14,7 +14,7 @@ import { Tabs, TabPanel } from '../components/ui/Tabs'
 import { CircularProgress } from '../components/ui/Progress'
 import { Skeleton } from '../components/ui/Skeleton'
 import { Separator } from '../components/ui/Separator'
-import { cn } from '../lib/utils'
+import { cn, iconTint } from '../lib/utils'
 import {
   BarChart3,
   TrendingUp,
@@ -438,7 +438,7 @@ export function Desempenho() {
                       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                       <div className="relative flex items-center justify-between mb-2">
                         <div className="relative flex items-center gap-3">
-                          <div className={cn('w-8 h-8 rounded-radius-md flex items-center justify-center group-hover:scale-110 transition-transform', `bg-${subject.color}/10`)}>
+                          <div className="w-8 h-8 rounded-radius-md flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(subject.color)}>
                             {SubjectIcon && <SubjectIcon className="w-4 h-4" style={{ color: subject.color }} />}
                           </div>
                           <div>
@@ -527,8 +527,8 @@ export function Desempenho() {
                         <tr key={`${topic.subject}-${topic.topic}`} className="border-b border-border/50 hover:bg-bg-soft/50 group">
                           <td className="py-4 px-4">
                             <div className="flex items-center gap-2">
-                              <div className={cn('w-6 h-6 rounded-radius flex items-center justify-center group-hover:scale-110 transition-transform', `bg-${subjectColor}/10`)}>
-                                {SubjectIcon && <SubjectIcon className={cn('w-3 h-3', `text-${subjectColor}`)} />}
+                              <div className="w-6 h-6 rounded-radius flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(subjectColor)}>
+                                {SubjectIcon && <SubjectIcon className="w-3 h-3" />}
                               </div>
                               <span className="text-ui-xs text-text-muted">{subjectName}</span>
                             </div>
@@ -631,8 +631,8 @@ export function Desempenho() {
                       <div className="absolute inset-0 bg-gradient-to-r from-amber-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                       <div className="relative p-6">
                         <div className="relative flex items-start gap-4">
-                          <div className={cn('w-12 h-12 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform', `bg-${subjectColor}/10`)}>
-                            {SubjectIcon && <SubjectIcon className={cn('w-6 h-6', `text-${subjectColor}`)} />}
+                          <div className="w-12 h-12 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(subjectColor)}>
+                            {SubjectIcon && <SubjectIcon className="w-6 h-6" />}
                           </div>
                           <div className="relative flex-1">
                             <div className="flex items-center gap-2 mb-2">

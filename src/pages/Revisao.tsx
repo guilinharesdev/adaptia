@@ -14,7 +14,7 @@ import { Progress } from '../components/ui/Progress'
 import { Avatar } from '../components/ui/Avatar'
 import { Skeleton } from '../components/ui/Skeleton'
 import { Separator } from '../components/ui/Separator'
-import { cn } from '../lib/utils'
+import { cn, iconTint } from '../lib/utils'
 import {
   RotateCcw,
   X,
@@ -259,7 +259,7 @@ export function Revisao() {
                     className="absolute top-4 left-4 w-4 h-4 rounded border-border text-accent-blue focus:ring-accent-blue"
                   />
                   <div className="relative flex items-start gap-4 pl-12">
-                    <div className={cn("w-12 h-12 rounded-radius-lg flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform", `bg-${subjectColor}/10`)}>
+                    <div className="w-12 h-12 rounded-radius-lg flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform" style={iconTint(subjectColor)}>
                       {SubjectIcon && <SubjectIcon className="w-6 h-6 text-current" />}
                     </div>
                     <div className="relative flex-1 min-w-0 pt-1">
@@ -345,7 +345,7 @@ export function Revisao() {
                           <button key={review.id} onClick={() => handleStartReview([review.id])} className="card-interactive p-3 text-left group relative overflow-hidden">
                             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                             <div className="relative flex items-center gap-3">
-                              <div className={cn("w-8 h-8 rounded-radius-md flex items-center justify-center group-hover:scale-110 transition-transform", `bg-${subjectColor}/10`)}>
+                              <div className="w-8 h-8 rounded-radius-md flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(subjectColor)}>
                                 {SubjectIcon && <SubjectIcon className="w-6 h-6 text-current" />}
                               </div>
                               <div className="relative flex-1 min-w-0">

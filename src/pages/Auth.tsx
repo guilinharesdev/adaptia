@@ -9,7 +9,6 @@ import { NeonBrand } from '../components/NeonBrand'
 import { Input, Label } from '../components/ui/Input'
 import { cn } from '../lib/utils'
 import { LineGridStatic } from '../components/visual/LineGrid'
-import { cssVars } from '../lib/design-tokens'
 import {
   Mail,
   Lock,
@@ -63,9 +62,6 @@ export function Auth() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    cssVars.initTheme()
-  }, [])
 
   // Login form
   const loginForm = useForm<LoginForm>({

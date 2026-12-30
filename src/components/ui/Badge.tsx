@@ -76,7 +76,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
         'hover:bg-blue-100 dark:hover:bg-blue-900/50'
       ),
       new: cn(
-        'bg-accent-blue text-white border-transparent animate-pulse-glow',
+        'bg-accent-blue !text-white border-transparent',
         'hover:bg-accent-blue-hover'
       ),
       outline: cn(

@@ -3,7 +3,6 @@
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { cn } from '../lib/utils'
-import { cssVars } from '../lib/design-tokens'
 import { NeonBrand } from './NeonBrand'
 import {
   LayoutDashboard,
@@ -19,13 +18,11 @@ import {
   Zap,
   Target,
   Users,
-  Sun,
-  Moon,
   Settings,
   Bell,
   Shield,
 } from 'lucide-react'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { Button } from './ui/Button'
 import { Badge } from './ui/Badge'
 import { ErrorBoundary } from './ui/ErrorBoundary'
@@ -47,23 +44,11 @@ export function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
-  const [isDark, setIsDark] = useState(false)
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
     setMounted(true)
-    const stored = localStorage.getItem('theme')
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-    const initialDark = stored ? stored === 'dark' : prefersDark
-    setIsDark(initialDark)
-    cssVars.setTheme(initialDark)
   }, [])
-
-  const toggleTheme = useCallback(() => {
-    const newDark = !isDark
-    setIsDark(newDark)
-    cssVars.toggleTheme()
-  }, [isDark])
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20)
@@ -257,15 +242,6 @@ export function Layout() {
               {isDemo && <span className="text-ui-xs text-text-muted">Demonstração</span>}
             </div>
             <div className="flex items-center gap-3">
-              <Button
-                variant="glass"
-                size="sm"
-                onClick={toggleTheme}
-                aria-label={isDark ? 'Modo claro' : 'Modo escuro'}
-                aria-pressed={isDark}
-              >
-                {isDark ? <Sun className="w-5 h-5 text-amber-500" /> : <Moon className="w-5 h-5 text-text-muted" />}
-              </Button>
               <Button variant="ghost" size="sm" aria-label="Notificações">
                 <Bell className="w-5 h-5" />
                 <span className="absolute -top-1 -right-1 w-2 h-2 bg-accent-blue rounded-full" />

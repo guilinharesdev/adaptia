@@ -39,7 +39,6 @@ import {
   Palette,
   Image,
   Link2,
-  Moon,
   Sun,
   Monitor,
   Smartphone,
@@ -93,7 +92,6 @@ export function Perfil() {
     dailyGoal: user?.dailyGoal ?? 10,
     notifications: true,
     weeklyReport: true,
-    theme: 'dark',
   })
   const [passwordData, setPasswordData] = useState({ current: '', new: '', confirm: '' })
   const [profilePassword, setProfilePassword] = useState('')
@@ -686,35 +684,12 @@ export function Perfil() {
               <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
               <div className="relative">
                 <h3 className="font-display text-display-sm text-text mb-2 group-hover:text-accent-blue transition-colors">Aparência</h3>
-                <p className="text-text-muted mb-4">Personalize como a plataforma aparece para você</p>
                 <div className="space-y-6">
-                  <div>
-                    <h4 className="font-medium text-text mb-4 group-hover:text-accent-blue transition-colors">Tema</h4>
-                    <div className="grid grid-cols-3 gap-4">
-                      {(['dark', 'light', 'system'] as const).map(theme => (
-                        <button
-                          key={theme}
-                          onClick={() => setFormData(p => ({ ...p, theme }))}
-                          className={cn(
-                            'p-4 rounded-radius-lg border-2 transition-all group relative overflow-hidden',
-                            formData.theme === theme
-                              ? 'border-accent-blue bg-accent-blue/5'
-                              : 'border-border hover:border-accent-blue/50'
-                          )}
-                        >
-                          <div className="absolute inset-0 bg-gradient-to-br from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                          <div className="relative w-16 h-16 mx-auto mb-3 rounded-radius-lg bg-gradient-to-br flex items-center justify-center" style={{
-                            background: theme === 'dark' ? 'linear-gradient(135deg, #0A0F1A, #111827)' :
-                            theme === 'light' ? 'linear-gradient(135deg, #F8FAFC, #E2E8F0)' :
-                            'linear-gradient(135deg, #0A0F1A, #F8FAFC)'
-                          }}>
-                            {theme === 'dark' && <Moon className="w-8 h-8 text-yellow-400 group-hover:scale-110 transition-transform" />}
-                            {theme === 'light' && <Sun className="w-8 h-8 text-yellow-400 group-hover:scale-110 transition-transform" />}
-                            {theme === 'system' && <Monitor className="w-8 h-8 text-blue-400 group-hover:scale-110 transition-transform" />}
-                          </div>
-                          <p className="relative text-center font-medium capitalize group-hover:text-accent-blue transition-colors">{theme}</p>
-                        </button>
-                      ))}
+                  <div className="flex items-center gap-3 rounded-radius-lg border border-border bg-bg-soft p-4">
+                    <Sun className="h-5 w-5 text-accent-blue" aria-hidden="true" />
+                    <div>
+                      <p className="font-medium text-text">Tema claro NEON</p>
+                      <p className="text-sm text-text-muted">Aparência atual da plataforma.</p>
                     </div>
                   </div>
 

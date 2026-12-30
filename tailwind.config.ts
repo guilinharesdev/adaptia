@@ -12,7 +12,7 @@ const config: Config = {
         // Light-first palette (clean, minimal, white/black/blue)
         bg: {
           DEFAULT: '#FFFFFF',
-          soft: '#F8FAFC',      // slate-50
+          soft: '#F6F8FC',
           card: '#FFFFFF',
           cardHover: '#F1F5F9', // slate-100
         },

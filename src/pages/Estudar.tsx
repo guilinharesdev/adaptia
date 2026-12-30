@@ -16,7 +16,7 @@ import { Tabs, TabPanel } from '../components/ui/Tabs'
 import { Avatar } from '../components/ui/Avatar'
 import { Skeleton } from '../components/ui/Skeleton'
 import { Separator } from '../components/ui/Separator'
-import { cn } from '../lib/utils'
+import { cn, iconTint } from '../lib/utils'
 import {
   BookOpen,
   Brain,
@@ -38,10 +38,10 @@ import {
 gsap.registerPlugin(ScrollTrigger)
 
 const STUDY_MODES = [
-  { id: 'adaptive', name: 'Adaptativo', desc: 'IA escolhe tópico e dificuldade baseada no seu θ', icon: Brain, color: 'accent-blue', recommended: true },
-  { id: 'review', name: 'Revisão Dirigida', desc: 'Foca nos seus tópicos mais fracos (θ < 4.0)', icon: Target, color: 'amber', recommended: false },
-  { id: 'weakness', name: 'Correção de Falhas', desc: 'Sessão intensiva no seu tópico mais crítico', icon: Zap, color: 'red', recommended: false },
-  { id: 'custom', name: 'Personalizado', desc: 'Você escolhe matéria, tópico e dificuldade', icon: Settings, color: 'purple', recommended: false },
+  { id: 'adaptive', name: 'Adaptativo', desc: 'IA escolhe tópico e dificuldade baseada no seu θ', icon: Brain, color: 'var(--accent-blue)', recommended: true },
+  { id: 'review', name: 'Revisão Dirigida', desc: 'Foca nos seus tópicos mais fracos (θ < 4.0)', icon: Target, color: '#B45309', recommended: false },
+  { id: 'weakness', name: 'Correção de Falhas', desc: 'Sessão intensiva no seu tópico mais crítico', icon: Zap, color: '#B91C1C', recommended: false },
+  { id: 'custom', name: 'Personalizado', desc: 'Você escolhe matéria, tópico e dificuldade', icon: Settings, color: '#7E22CE', recommended: false },
 ]
 
 export function Estudar() {
@@ -160,6 +160,7 @@ export function Estudar() {
           {STUDY_MODES.map((mode) => (
             <button
               key={mode.id}
+              aria-pressed={activeMode === mode.id}
               onClick={() => setActiveMode(mode.id)}
               className={cn(
                 'mode-card card-interactive p-6 text-left relative overflow-hidden group',
@@ -169,10 +170,10 @@ export function Estudar() {
               )}
             >
               {mode.recommended && (
-                <Badge variant="new" className="absolute -top-2 -right-2 group-hover:scale-105 transition-transform">Recomendado</Badge>
+              <Badge variant="primary" className="absolute right-2 top-2">Recomendado</Badge>
               )}
-              <div className={cn('w-12 h-12 rounded-radius-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform', `bg-${mode.color}/10`)}>
-                <mode.icon className={cn('w-6 h-6', `text-${mode.color}`)} />
+              <div className="w-12 h-12 rounded-radius-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform" style={iconTint(mode.color)}>
+                <mode.icon className="w-6 h-6" />
               </div>
               <h3 className="font-medium text-text mb-1">{mode.name}</h3>
               <p className="text-ui-sm text-text-muted mb-4">{mode.desc}</p>
@@ -200,6 +201,7 @@ export function Estudar() {
             return (
               <button
                 key={subject.id}
+                aria-pressed={activeSubject === subject.id}
                 onClick={() => { setActiveSubject(subject.id); setSelectedTopics([]); setTopicSearch(''); }}
                 className={cn(
                   'subject-btn card-interactive p-4 text-center relative overflow-hidden group',
@@ -208,8 +210,8 @@ export function Estudar() {
                     : 'hover:border-accent-blue/30'
                 )}
               >
-                <div className={cn('w-10 h-10 mx-auto mb-2 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform', `bg-${subject.color}/10`)}>
-                  {SubjectIcon && <SubjectIcon className={cn('w-5 h-5', `text-${subject.color}`)} />}
+                <div className="w-10 h-10 mx-auto mb-2 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(subject.color)}>
+                  {SubjectIcon && <SubjectIcon className="w-5 h-5" />}
                 </div>
                 <span className="text-ui-sm font-medium text-text">{subject.name}</span>
                 {activeSubject === subject.id && <div className="absolute bottom-0 left-0 right-0 h-1 bg-accent-blue" />}
@@ -363,8 +365,8 @@ export function Estudar() {
                     const mode = STUDY_MODES.find(m => m.id === activeMode)
                     return (
                       <div className="flex items-center gap-3">
-                        <div className={cn('w-10 h-10 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform', `bg-${mode?.color}/10`)}>
-                          {mode?.icon && <mode.icon className={cn('w-5 h-5', `text-${mode?.color}`)} />}
+                        <div className="w-10 h-10 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(mode?.color)}>
+                          {mode?.icon && <mode.icon className="w-5 h-5" />}
                         </div>
                         <div>
                           <h4 className="font-medium text-text">{mode?.name}</h4>

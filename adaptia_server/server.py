@@ -270,8 +270,10 @@ def legacy_login():
 
 
 @app.get("/favicon.svg")
+@app.get("/favicon.ico")
+@app.get("/neon-icon.svg")
 def favicon():
-    return send_from_directory(DIST_DIR, "favicon.svg")
+    return send_from_directory(DIST_DIR, "neon-icon.svg", max_age=0)
 
 
 @app.get("/assets/<path:filename>")

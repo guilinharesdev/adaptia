@@ -278,6 +278,27 @@ async function main() {
     await onPage('/revisao')
     await wait("document.body.textContent.includes('Hora de revisar')")
     assert.equal(await run(`Boolean(${reviewRow})`), false)
+    await run("localStorage.setItem('theme', 'dark')")
+    await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] })
+    await call('Page.reload', {})
+    await wait("Boolean(document.querySelector('main h1'))")
+    for (const [section, heading] of [
+      ['/dashboard', 'Seu painel'], ['/estudar', 'O que vamos estudar'], ['/revisao', 'Hora de revisar'],
+      ['/desempenho', 'Sua radiografia'], ['/simulados', 'Teste seu desempenho'],
+      ['/ranking', 'Ranking'], ['/perfil', 'Seu perfil'],
+    ]) {
+      await run(`document.querySelector('nav[aria-label="Menu principal"] a[href="${section}"]').click()`)
+      await onPage(section)
+      await wait(`document.querySelector('main h1')?.textContent.includes(${JSON.stringify(heading)})`)
+      assert.equal(await run("document.documentElement.classList.contains('dark')"), false)
+      assert.equal(await run("getComputedStyle(document.documentElement).colorScheme"), 'light')
+      assert.equal(await run("Boolean(document.querySelector('button[aria-label=\"Modo escuro\"]'))"), false)
+      if (section === '/estudar') {
+        assert.equal(await run("getComputedStyle(document.querySelector('.mode-card[aria-pressed=false]')).backgroundColor"), 'rgb(255, 255, 255)')
+        assert.notEqual(await run("getComputedStyle(document.querySelector('.mode-card[aria-pressed=false] svg').parentElement).backgroundColor"), 'rgba(0, 0, 0, 0)')
+      }
+    }
+    await call('Emulation.setEmulatedMedia', { features: [] })
     await click('button[aria-label="Menu do usuário"]')
     await clickButton('Sair')
     await onPage('/login')
