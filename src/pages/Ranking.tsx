@@ -19,6 +19,29 @@ const PERIODS: Array<{ value: RankingPeriod; label: string }> = [
 
 export function Ranking() {
   const { user, isDemo } = useAuth()
+  const [view, setView] = useState<'season' | 'xp'>('season')
+  const showSeason = !isDemo && view === 'season'
+
+  return (
+    <div className="space-y-4">
+      <header>
+        <h1 className="font-display text-display-lg text-text">Ranking</h1>
+      </header>
+      {!isDemo && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Tipo de classificação">
+          <Button variant={showSeason ? 'primary' : 'secondary'} aria-pressed={showSeason}
+            onClick={() => setView('season')}>Temporada</Button>
+          <Button variant={showSeason ? 'secondary' : 'primary'} aria-pressed={!showSeason}
+            onClick={() => setView('xp')}>Ranking por XP</Button>
+        </div>
+      )}
+      {showSeason ? <SeasonRanking key={user?.id} accountId={user?.id} /> : <XpRanking key={user?.id} />}
+    </div>
+  )
+}
+
+function XpRanking() {
+  const { user, isDemo } = useAuth()
   const [leaderboard, setLeaderboard] = useState<Leaderboard | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -53,14 +76,7 @@ export function Ranking() {
   }
 
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="font-display text-display-lg text-text">Ranking</h1>
-        <p className="text-text-muted mt-2">Ganhe 2 XP por questão distinta respondida e 10 XP no primeiro acerto.</p>
-      </header>
-
-      {!isDemo && <SeasonRanking key={user?.id} accountId={user?.id} />}
-
+    <div className="space-y-4">
       {!isDemo && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Período do ranking">
           {PERIODS.map(({ value, label }) => (
@@ -76,41 +92,13 @@ export function Ranking() {
         </div>
       )}
 
-      {!isDemo && history.length > 0 && (
-        <Card variant="elevated" padding="lg" className="space-y-3">
-          <h2 className="text-lg font-semibold">Seu XP nos últimos 7 dias</h2>
-          {user?.competition && (
-            <p className="text-sm text-text-muted">
-              Sequência atual de {user.competition.streak} dias · Recorde de {user.competition.bestStreak} dias
-            </p>
-          )}
-          <ul className="grid grid-cols-7 gap-1 sm:gap-3">
-            {history.map(day => (
-              <li key={day.date} className="min-w-0 text-center text-xs">
-                <div className="flex h-16 items-end justify-center" aria-hidden="true">
-                  <div className="w-2/3 max-w-10 rounded-t bg-accent-blue" style={{ height: `${day.xp / maxXp * 100}%` }} />
-                </div>
-                <p className="mt-1 tabular-nums">{day.xp.toLocaleString('pt-BR')} XP</p>
-                <time className="text-text-muted" dateTime={day.date}>{day.date.slice(5).split('-').reverse().join('/')}</time>
-              </li>
-            ))}
-          </ul>
-          <p className="text-sm text-text-muted">Horário UTC · XP por dia registrado a partir desta atualização.</p>
-        </Card>
-      )}
-
-      {position && (
-        <Card variant="gradient-border" padding="lg" className="flex items-center gap-4">
-          <Trophy className="h-8 w-8 text-accent-blue" aria-hidden="true" />
-          <div>
-            <p className="text-text-muted text-ui-sm">Sua posição</p>
-            <p className="font-display text-display-sm text-text">#{position.toLocaleString('pt-BR')}</p>
-          </div>
-        </Card>
-      )}
-
       <Card variant="elevated" padding="lg" className="space-y-4">
-        <h2 className="font-display text-display-sm text-text">Classificação</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-display-sm text-text">Classificação por XP</h2>
+          {position ? <Badge variant="primary"><Trophy className="mr-1 h-4 w-4" aria-hidden="true" />
+            Sua posição #{position.toLocaleString('pt-BR')}</Badge> : null}
+        </div>
+        <p className="text-sm text-text-muted">Ganhe 2 XP por questão distinta respondida e 10 XP no primeiro acerto.</p>
         {period !== 'all' && <p className="text-sm text-text-muted">Semana começa na segunda-feira. Os períodos usam UTC.</p>}
         {error ? (
           <div className="space-y-3">
@@ -170,6 +158,29 @@ export function Ranking() {
           </>
         )}
       </Card>
+
+      {!isDemo && history.length > 0 && (
+        <Card variant="elevated" padding="lg" className="space-y-3">
+          <h2 className="text-lg font-semibold">Seu XP nos últimos 7 dias</h2>
+          {user?.competition && (
+            <p className="text-sm text-text-muted">
+              Sequência atual de {user.competition.streak} dias · Recorde de {user.competition.bestStreak} dias
+            </p>
+          )}
+          <ul className="grid grid-cols-7 gap-1 sm:gap-3">
+            {history.map(day => (
+              <li key={day.date} className="min-w-0 text-center text-xs">
+                <div className="flex h-16 items-end justify-center" aria-hidden="true">
+                  <div className="w-2/3 max-w-10 rounded-t bg-accent-blue" style={{ height: `${day.xp / maxXp * 100}%` }} />
+                </div>
+                <p className="mt-1 tabular-nums">{day.xp.toLocaleString('pt-BR')} XP</p>
+                <time className="text-text-muted" dateTime={day.date}>{day.date.slice(5).split('-').reverse().join('/')}</time>
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-text-muted">Horário UTC · XP por dia registrado a partir desta atualização.</p>
+        </Card>
+      )}
     </div>
   )
 }

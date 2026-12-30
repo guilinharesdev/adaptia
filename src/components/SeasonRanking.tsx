@@ -53,6 +53,7 @@ export function SeasonRanking({ accountId }: { accountId?: string }) {
   const [attempt, setAttempt] = useState(0)
   const [board, setBoard] = useState<SeasonBoard>()
   const [error, setError] = useState('')
+  const [page, setPage] = useState(1)
 
   useEffect(() => {
     if (!accountId) return
@@ -66,10 +67,13 @@ export function SeasonRanking({ accountId }: { accountId?: string }) {
   function selectMonth(value: string) {
     setBoard(undefined)
     setError('')
+    setPage(1)
     setMonth(value)
   }
 
   const style = board ? SEASON_STYLES[Number(board.season.slice(5)) - 1] : null
+  const pageCount = Math.ceil((board?.ranking.length ?? 0) / 10)
+  const rows = board?.ranking.slice((page - 1) * 10, page * 10) ?? []
 
   return (
     <Card variant="gradient-border" padding="lg" className="space-y-4">
@@ -105,56 +109,68 @@ export function SeasonRanking({ accountId }: { accountId?: string }) {
               </select>
             </label>
           </div>
-          {style && (
-            <section aria-label="Missão da temporada" className={`space-y-3 rounded-lg border p-4 ${style.accent}`}>
-              <h4 className="text-lg font-semibold"><span aria-hidden="true">{style.icon} </span>{board.mission.name}</h4>
-              <p className="text-sm text-text-muted">{board.mission.premise}</p>
-              <p className="text-text-muted">{board.mission.description}</p>
-              <Progress value={board.mission.progress} max={board.mission.target} />
-              <p className="text-sm tabular-nums">{board.mission.progress} de {board.mission.target}</p>
-              <ol className="grid gap-2 sm:grid-cols-3" aria-label="Capítulos da missão">
-                {board.mission.chapters.map(chapter => (
-                  <li key={chapter.name} className="rounded-md border border-border bg-bg-soft px-3 py-2 text-sm">
-                    <p className="font-medium">{chapter.name}</p>
-                    <p className="text-xs text-text-muted">{chapter.complete ? 'Concluído' : `Meta ${chapter.target}`}</p>
-                  </li>
-                ))}
-              </ol>
-              <p className="text-sm">
-                {board.mission.earned ? 'Emblema conquistado' : 'Emblema da missão'} · {board.mission.emblem}
-              </p>
-              {board.season === board.currentSeason && !board.mission.earned && (
-                <Link to={style.route} className="btn-secondary inline-flex">Avançar na missão</Link>
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <section aria-labelledby="season-standing-title" className="min-w-0 space-y-3 rounded-lg border border-border p-4">
+              <h4 id="season-standing-title" className="text-lg font-semibold">Classificação da temporada</h4>
+              <p className="text-sm text-text-muted">Cada questão diferente que você acertar vale 10 pontos nesta temporada.</p>
+              {board.me_pos != null && <p className="font-semibold">Sua posição {board.season === board.currentSeason ? 'atual' : 'final'} é #{board.me_pos}.</p>}
+              {board.ranking.length ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead><tr className="text-text-muted">
+                      <th scope="col" className="py-2 pr-3">Posição</th>
+                      <th scope="col" className="py-2">Estudante</th>
+                      <th scope="col" className="py-2 pl-3 text-right">Pontos</th>
+                    </tr></thead>
+                    <tbody>
+                      {rows.map((entry, index) => (
+                        <tr key={index} className="border-t border-border">
+                          <td className="py-2 pr-3">{entry.pos}</td>
+                          <td className="py-2"><span className="flex items-center gap-2">
+                            <Avatar name={entry.name} avatar={entry.avatar} size="sm" />
+                            {entry.name}{entry.isMe && <Badge variant="primary">Você</Badge>}
+                          </span></td>
+                          <td className="py-2 pl-3 text-right">{entry.points.toLocaleString('pt-BR')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="mt-2 text-sm text-text-muted">{board.total} participantes{board.total > board.ranking.length ? ' · 50 primeiros exibidos' : ''}</p>
+                </div>
+              ) : <p className="text-text-muted">Ainda não há pontuação nesta temporada.</p>}
+              {pageCount > 1 && (
+                <nav aria-label="Páginas da temporada" className="flex flex-wrap items-center justify-between gap-2">
+                  <Button size="sm" variant="secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Anterior</Button>
+                  <span className="text-sm text-text-muted">{page} de {pageCount}</span>
+                  <Button size="sm" variant="secondary" disabled={page === pageCount} onClick={() => setPage(page + 1)}>Próxima</Button>
+                </nav>
               )}
+              {board.season === board.currentSeason && <Link to="/estudar" className="btn-primary inline-flex">Estudar e pontuar</Link>}
             </section>
-          )}
-          <p className="text-text-muted">Cada questão diferente que você acertar vale 10 pontos nesta temporada.</p>
-          {board.me_pos != null && <p className="font-semibold">Sua posição {board.season === board.currentSeason ? 'atual' : 'final'} é #{board.me_pos}.</p>}
-          {board.ranking.length ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead><tr className="text-text-muted">
-                  <th scope="col" className="py-2 pr-3">Posição</th>
-                  <th scope="col" className="py-2">Estudante</th>
-                  <th scope="col" className="py-2 pl-3 text-right">Pontos</th>
-                </tr></thead>
-                <tbody>
-                  {board.ranking.map((entry, index) => (
-                    <tr key={index} className="border-t border-border">
-                      <td className="py-2 pr-3">{entry.pos}</td>
-                      <td className="py-2"><span className="flex items-center gap-2">
-                        <Avatar name={entry.name} avatar={entry.avatar} size="sm" />
-                        {entry.name}{entry.isMe && <Badge variant="primary">Você</Badge>}
-                      </span></td>
-                      <td className="py-2 pl-3 text-right">{entry.points.toLocaleString('pt-BR')}</td>
-                    </tr>
+            {style && (
+              <section aria-label="Missão da temporada" className={`space-y-3 rounded-lg border p-4 ${style.accent}`}>
+                <h4 className="text-lg font-semibold"><span aria-hidden="true">{style.icon} </span>{board.mission.name}</h4>
+                <p className="text-sm text-text-muted">{board.mission.premise}</p>
+                <p className="text-text-muted">{board.mission.description}</p>
+                <Progress value={board.mission.progress} max={board.mission.target} />
+                <p className="text-sm tabular-nums">{board.mission.progress} de {board.mission.target}</p>
+                <ol className="grid gap-2 sm:grid-cols-3 lg:grid-cols-1" aria-label="Capítulos da missão">
+                  {board.mission.chapters.map(chapter => (
+                    <li key={chapter.name} className="rounded-md border border-border bg-bg-soft px-3 py-2 text-sm">
+                      <p className="font-medium">{chapter.name}</p>
+                      <p className="text-xs text-text-muted">{chapter.complete ? 'Concluído' : `Meta ${chapter.target}`}</p>
+                    </li>
                   ))}
-                </tbody>
-              </table>
-              <p className="mt-2 text-sm text-text-muted">{board.total} participantes{board.total > board.ranking.length ? ' · 50 primeiros exibidos' : ''}</p>
-            </div>
-          ) : <p className="text-text-muted">Ainda não há pontuação nesta temporada.</p>}
-          {board.season === board.currentSeason && <Link to="/estudar" className="btn-primary inline-flex">Estudar e pontuar</Link>}
+                </ol>
+                <p className="text-sm">
+                  {board.mission.earned ? 'Emblema conquistado' : 'Emblema da missão'} · {board.mission.emblem}
+                </p>
+                {board.season === board.currentSeason && !board.mission.earned && (
+                  <Link to={style.route} className="btn-secondary inline-flex">Avançar na missão</Link>
+                )}
+              </section>
+            )}
+          </div>
         </>
       )}
     </Card>

@@ -201,6 +201,20 @@ async function main() {
       document.body.textContent.includes('Temporadas AdaptIA')`)
     await wait(`Boolean(document.querySelector('[aria-label="Missão da temporada"]'))`)
     await wait(`document.querySelectorAll('[aria-label="Capítulos da missão"] li').length >= 2`)
+    const seasonLayout = `(() => {
+      const standings = document.querySelector('[aria-labelledby="season-standing-title"]').getBoundingClientRect()
+      const mission = document.querySelector('[aria-label="Missão da temporada"]').getBoundingClientRect()
+      return { standingsTop: standings.top, standingsLeft: standings.left,
+        missionTop: mission.top, missionLeft: mission.left }
+    })()`
+    await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
+    await wait(`${seasonLayout}.standingsTop < ${seasonLayout}.missionTop`)
+    await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
+    await wait(`Math.abs(${seasonLayout}.standingsTop - ${seasonLayout}.missionTop) < 2 &&
+      ${seasonLayout}.standingsLeft < ${seasonLayout}.missionLeft`)
+    await call('Emulation.clearDeviceMetricsOverride', {})
+    await clickButton('Ranking por XP')
+    await wait("document.body.textContent.includes('Classificação por XP')")
     await clickButton('Esta semana')
     await wait(`${button('Esta semana')}?.getAttribute('aria-pressed') === 'true' &&
       document.body.textContent.includes('Seu XP nos últimos 7 dias')`)
