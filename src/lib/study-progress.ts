@@ -1,3 +1,4 @@
+import type { EnemFormat } from './enem-format'
 import type { Difficulty, SubjectId } from './questions'
 
 export interface QuestionRef {
@@ -17,6 +18,7 @@ export interface StudyAnswer extends QuestionRef {
 export interface StudySessionInput {
   id: string
   type: 'ESTUDO' | 'REVISÃO' | 'ENEM' | 'SAT'
+  enemFormat?: EnemFormat
   seconds: number
   answers: StudyAnswer[]
   scaleScore: number | null

@@ -1,685 +1,242 @@
-"use client";
-
-import { useState, useEffect } from 'react'
-import { gsap } from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '../hooks/useAuth'
-import { readExamDraft, type ExamMode } from '../lib/exam-draft'
-import { ENEM_QUESTION_COUNT, MOCK_EXAM_EDITIONS, SAT_QUESTION_COUNT } from '../lib/mock-exams'
-import { getUserData, getSubjectIcon, getSubjectColor, getSubjectName, SUBJECT_ICONS } from '../lib/user-data'
+import { useEffect, useState } from 'react'
+import { BookOpen, Clock, History, ListChecks, PlayCircle, Target, Trophy } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
-import { Badge } from '../components/ui/Badge'
-import { Progress } from '../components/ui/Progress'
-import { Tabs, TabPanel } from '../components/ui/Tabs'
-import { Progress as CircularProgress } from '../components/ui/Progress'
-import { Skeleton } from '../components/ui/Skeleton'
-import { Separator } from '../components/ui/Separator'
-import { cn, iconTint } from '../lib/utils'
-import {
-  Target,
-  Trophy,
-  Clock,
-  Calendar,
-  CheckCircle,
-  AlertCircle,
-  Brain,
-  Zap,
-  ArrowRight,
-  PlayCircle,
-  Flag,
-  Star,
-  Award,
-  BookOpen,
-  FileText,
-  Timer,
-  TrendingUp,
-  Filter,
-  Download,
-  Eye,
-  Settings,
-  RefreshCw,
-  RotateCcw,
-} from 'lucide-react'
+import { loadStudyHistory, useAuth } from '../hooks/useAuth'
+import { readExamDraft, type ExamMode } from '../lib/exam-draft'
+import { ENEM_AREA_NAMES, ENEM_FORMATS, QUESTIONS_PER_ENEM_AREA, enemDuration, type EnemFormat } from '../lib/enem-format'
+import { MOCK_EXAM_EDITIONS, SAT_QUESTION_COUNT } from '../lib/mock-exams'
+import type { StudySessionSummary } from '../lib/study-progress'
 
-gsap.registerPlugin(ScrollTrigger)
+const EXAMS = {
+  sat: {
+    title: 'SAT Digital', start: 'Iniciar SAT Completo', count: SAT_QUESTION_COUNT, duration: '2 h 14 min',
+    description: 'Quatro módulos em sequência, com intervalo de 10 minutos antes de Matemática.',
+    sections: [
+      { title: 'Reading & Writing 1', detail: '27 questões · 32 min' },
+      { title: 'Reading & Writing 2', detail: '27 questões · 32 min' },
+      { title: 'Math 1', detail: '22 questões · 35 min' },
+      { title: 'Math 2', detail: '22 questões · 35 min' },
+    ],
+  },
+} as const
 
-const ENEM_AREAS = [
-  { id: 'linguagens', name: 'Linguagens', icon: BookOpen, color: '#F59E0B', questions: 45, time: '1h30', weight: 25 },
-  { id: 'humanas', name: 'Humanas', icon: Trophy, color: '#EC4899', questions: 45, time: '1h30', weight: 25 },
-  { id: 'natureza', name: 'Natureza', icon: Target, color: '#10B981', questions: 45, time: '1h30', weight: 25 },
-  { id: 'matematica', name: 'Matemática', icon: Target, color: '#0052CC', questions: 45, time: '1h30', weight: 25 },
-]
+const VIEWS = [
+  { id: 'enem', label: 'ENEM', icon: Target },
+  { id: 'sat', label: 'SAT Digital', icon: Trophy },
+  { id: 'history', label: 'Histórico', icon: History },
+] as const
+type View = typeof VIEWS[number]['id']
+type ExamResult = Pick<StudySessionSummary, 'id' | 'type' | 'enemFormat' | 'date' | 'scaleScore' | 'sectionScores' | 'questions' | 'correct'>
+const DATE_FORMAT = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeZone: 'America/Sao_Paulo' })
+const AREAS: Record<string, string> = {
+  ...ENEM_AREA_NAMES, RW: 'Reading & Writing', MA: 'Math',
+}
 
-const SAT_MODULES = [
-  { id: 'rw1', name: 'Reading & Writing - Módulo 1', icon: BookOpen, color: '#8B5CF6', questions: 27, time: '32 min', adaptive: true },
-  { id: 'rw2', name: 'Reading & Writing - Módulo 2', icon: BookOpen, color: '#8B5CF6', questions: 27, time: '32 min', adaptive: true },
-  { id: 'math1', name: 'Math - Módulo 1', icon: Target, color: '#0052CC', questions: 22, time: '35 min', adaptive: true },
-  { id: 'math2', name: 'Math - Módulo 2', icon: Target, color: '#0052CC', questions: 22, time: '35 min', adaptive: true },
-]
+function ExamHistory({ demoResults, onChooseExam }: {
+  demoResults?: ExamResult[]
+  onChooseExam: () => void
+}) {
+  const [results, setResults] = useState<ExamResult[]>([])
+  const [cursor, setCursor] = useState<string | null>(null)
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const [loading, setLoading] = useState(!demoResults)
+  const [error, setError] = useState('')
+  const isDemo = demoResults !== undefined
+
+  useEffect(() => {
+    if (isDemo) return
+    let active = true
+    loadStudyHistory('Tudo', true, cursor).then(page => {
+      if (!active) return
+      setResults(previous => cursor ? [...previous, ...page.sessions] : page.sessions)
+      setNextCursor(page.nextCursor)
+    }).catch(err => {
+      if (active) setError(err instanceof Error ? err.message : 'Não foi possível carregar os simulados.')
+    }).finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [cursor, attempt, isDemo])
+
+  const entries = demoResults ?? results
+  return (
+    <Card padding="none" className="space-y-4 p-5 sm:p-6">
+      <h2 className="font-display text-xl font-semibold text-text">Simulados concluídos</h2>
+      {entries.length > 0 && (
+        <ul className="divide-y divide-border">
+          {entries.map(result => (
+            <li key={result.id} className="py-3">
+              <details>
+                <summary className="cursor-pointer rounded-md px-2 py-2 text-sm marker:text-accent-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue">
+                  <span className="ml-1 font-semibold">
+                    Simulado {result.type}{result.enemFormat && ENEM_FORMATS[result.enemFormat] && ` · ${ENEM_FORMATS[result.enemFormat].label}`}
+                  </span>
+                  <span className="ml-2 text-text-muted">{DATE_FORMAT.format(new Date(result.date))}</span>
+                </summary>
+                <div className="space-y-2 px-2 pb-2 pt-1 text-sm text-text-muted">
+                  <p>{result.correct}/{result.questions} acertos{result.scaleScore !== null
+                    ? ` · ${result.type === 'ENEM' ? 'TRI estimada' : 'Pontuação estimada'}: ${result.scaleScore}` : ''}</p>
+                  <ul className="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-4">
+                    {Object.entries(result.sectionScores).map(([area, score]) => (
+                      <li key={area}>{AREAS[area] ?? area}: <strong className="text-text">{score}</strong></li>
+                    ))}
+                  </ul>
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error ? (
+        <div className="space-y-2">
+          <p role="alert" className="text-sm text-text-muted">{error}</p>
+          <Button variant="secondary" size="sm" onClick={() => {
+            setError(''); setLoading(true); setAttempt(value => value + 1)
+          }}>Tentar novamente</Button>
+        </div>
+      ) : loading ? <p role="status" className="text-sm text-text-muted">Carregando histórico…</p> :
+        entries.length === 0 ? (
+          <div className="space-y-3">
+            <p className="text-sm text-text-muted">Suas provas concluídas aparecerão aqui.</p>
+            <Button variant="secondary" onClick={onChooseExam}>Escolher simulado</Button>
+          </div>
+        ) : nextCursor && (
+          <Button variant="secondary" size="sm" onClick={() => { setLoading(true); setCursor(nextCursor) }}>
+            Carregar mais simulados
+          </Button>
+        )}
+    </Card>
+  )
+}
 
 export function Simulados() {
-  gsap.registerPlugin(ScrollTrigger)
-
   const { user, isDemo } = useAuth()
   const navigate = useNavigate()
-  const [activeTab, setActiveTab] = useState('enem')
-  const [satSimuladoIndex, setSatSimuladoIndex] = useState(0) // 0-9 para os 10 simulados SAT
-  const [enemSimuladoIndex, setEnemSimuladoIndex] = useState(0) // 0-9 para os 10 simulados ENEM
-  const [mounted, setMounted] = useState(false)
+  const [view, setView] = useState<View>('enem')
+  const [editions, setEditions] = useState<Record<ExamMode, number>>({ enem: 0, sat: 0 })
+  const [enemFormat, setEnemFormat] = useState<EnemFormat>('day1')
+  const format = ENEM_FORMATS[enemFormat]
+  const enem = {
+    title: enemFormat === 'full' ? 'ENEM Completo' : `ENEM · ${format.label}`,
+    start: enemFormat === 'full' ? 'Iniciar ENEM Completo' : `Iniciar ${format.label}`,
+    count: format.areas.length * QUESTIONS_PER_ENEM_AREA,
+    duration: enemDuration(format.minutes),
+    description: format.essay ? 'Redação opcional após as questões objetivas.' : 'Questões objetivas com estimativa de desempenho.',
+    sections: format.areas.map(area => ({ title: ENEM_AREA_NAMES[area], detail: `${QUESTIONS_PER_ENEM_AREA} questões` })),
+  }
   const owner = isDemo ? undefined : user?.id
-  const drafts = (['enem', 'sat'] as const).flatMap(mode => {
-    const draft = owner ? readExamDraft(owner, mode) : null
-    return draft ? [{ mode, draft }] : []
-  })
+  const exam = view === 'enem' ? enem : EXAMS.sat
+  const draft = owner && view !== 'history' ? readExamDraft(owner, view, enemFormat) : null
+  const demoResults = isDemo ? (user?.studySessions ?? []).filter(session => session.type === 'ENEM' || session.type === 'SAT')
+    .map(session => ({ ...session, questions: session.answers.length, correct: session.answers.filter(answer => answer.correct).length })) : undefined
 
   function openExam(mode: ExamMode, edition: number, resumeExam = false) {
-    if (!resumeExam && owner && readExamDraft(owner, mode) &&
+    if (!resumeExam && owner && readExamDraft(owner, mode, enemFormat) &&
       !window.confirm('Começar um novo simulado e substituir o progresso salvo desta prova?')) return
     navigate('/quiz', { state: {
-      mode, subject: mode, topics: [], count: mode === 'enem' ? ENEM_QUESTION_COUNT : SAT_QUESTION_COUNT,
+      mode, subject: mode, topics: [], count: mode === 'enem' ? enem.count : EXAMS.sat.count,
+      ...(mode === 'enem' && { enemFormat }),
       difficulty: 'mixed', simuladoIndex: edition, resumeExam,
     } })
   }
 
-  // Get real user data
-  const userData = getUserData(user)
-  const { simulados: simuladoHistory } = userData
-
-  useEffect(() => {
-    setMounted(true)
-    gsap.fromTo('.simulados-card', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.05, ease: 'power3.out' })
-  }, [])
-
-  const enemTotalQuestions = ENEM_AREAS.reduce((s, a) => s + a.questions, 0)
-  const enemTotalTime = ENEM_AREAS.reduce((s, a) => s + parseInt(a.time), 0)
-  const satTotalQuestions = SAT_MODULES.reduce((s, m) => s + m.questions, 0)
-  const satTotalTime = SAT_MODULES.reduce((s, m) => s + parseInt(m.time), 0)
-
-  const lastEnem = simuladoHistory.find(s => s.type === 'ENEM')
-  const lastSat = simuladoHistory.find(s => s.type === 'SAT')
-
-  if (!mounted) {
-    return (
-      <div className="space-y-6">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-          <div className="space-y-4">
-            <div className="h-6 w-32 bg-bg-soft rounded animate-pulse" />
-            <div className="h-10 w-80 bg-bg-soft rounded animate-pulse" />
-          </div>
-          <div className="h-12 w-48 bg-bg-soft rounded animate-pulse" />
-        </div>
-        <div className="grid lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
-            <Card variant="elevated" className="simulados-card animate-pulse" padding="lg" />
-            <Card variant="elevated" className="animate-pulse" padding="lg" />
-          </div>
-          <div className="space-y-6">
-            <Card variant="elevated" className="animate-pulse" padding="lg" />
-            <Card variant="elevated" className="animate-pulse" padding="lg" />
-            <Card variant="elevated" className="animate-pulse" padding="lg" />
-          </div>
-        </div>
-      </div>
-    )
-  }
-
   return (
-    <div className="space-y-6">
-      {drafts.map(({ mode, draft }) => (
-        <Card key={mode} className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <div>
-            <p className="font-semibold">{mode.toUpperCase()} — edição {draft.edition + 1}</p>
-            <p className="text-sm text-text-muted">
-              {draft.finished ? 'Resultado pendente de envio' : 'Progresso salvo neste navegador'}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => openExam(mode, draft.edition, true)}>Continuar {mode.toUpperCase()}</Button>
-            <Button variant="secondary" onClick={() => openExam(mode, draft.edition)}>Reiniciar</Button>
-          </div>
-        </Card>
-      ))}
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-        <div>
-          <Badge variant="primary" className="mb-3">Simulados Oficiais</Badge>
-          <h1 className="font-display text-display-lg text-text">Teste seu <span className="text-gradient">desempenho real</span></h1>
-          <p className="text-text-muted mt-2 max-w-xl">
-            Simulados de treino ENEM e SAT com cronômetro, correção automática e relatório.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Button variant="ghost" size="sm" className="group"><Download className="w-4 h-4 group-hover:scale-110 transition-transform" /> Baixar Gabaritos</Button>
-          <Button variant="ghost" size="sm" className="group"><Eye className="w-4 h-4 group-hover:scale-110 transition-transform" /> Ver Gabaritos</Button>
-          <Button variant="ghost" size="sm" className="group"><Settings className="w-4 h-4 group-hover:rotate-90 transition-transform" /> Configurar</Button>
-        </div>
+    <div className="mx-auto max-w-5xl space-y-5">
+      <header className="space-y-3">
+        <Badge variant="outline">ENEM e SAT</Badge>
+        <h1 className="font-display text-4xl font-bold tracking-tight text-text sm:text-display-lg">Simulados <span className="text-gradient">de treino</span></h1>
+        <p className="max-w-xl text-text-muted">Pratique com cronômetro e acompanhe seus resultados por área.</p>
+      </header>
+
+      <div role="group" aria-label="Escolher prova ou histórico" className="flex flex-wrap gap-2">
+        {VIEWS.map(item => (
+          <Button key={item.id} type="button" aria-pressed={view === item.id}
+            variant={view === item.id ? 'primary' : 'secondary'} size="sm"
+            className={view === item.id ? 'min-h-11 !text-white' : 'min-h-11'}
+            onClick={() => setView(item.id)}>
+            <item.icon className="h-4 w-4" aria-hidden="true" />
+            {item.label}
+          </Button>
+        ))}
       </div>
 
-      {/* Tabs */}
-      <Tabs tabs={[
-        { value: 'enem', label: 'ENEM Completo', icon: Target, count: 2 },
-        { value: 'sat', label: 'SAT Digital', icon: Trophy, count: 1 },
-        { value: 'history', label: 'Histórico', icon: Clock, count: simuladoHistory.length },
-        { value: 'config', label: 'Configurações', icon: Settings },
-      ]} value={activeTab} onChange={setActiveTab} variant="pills" fullWidth />
+      {view === 'enem' && (
+        <label className="grid max-w-xs gap-1 text-sm font-medium text-text">
+          Formato ENEM
+          <select value={enemFormat} onChange={event => setEnemFormat(event.target.value as EnemFormat)}
+            className="min-h-12 rounded-radius-md border border-border-strong bg-bg-card px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue">
+            {(Object.keys(ENEM_FORMATS) as EnemFormat[]).map(key => (
+              <option key={key} value={key}>
+                {ENEM_FORMATS[key].label}{owner && readExamDraft(owner, 'enem', key) ? ' · progresso salvo' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
-      <div className="mt-6">
-        {/* ENEM Tab */}
-        <TabPanel value="enem" activeValue={activeTab}>
-          <div className="grid lg:grid-cols-3 gap-6">
-            {/* Main Card */}
-            <div className="lg:col-span-2 space-y-6">
-              {/* ENEM Main Card */}
-              <Card variant="elevated" className="simulados-card relative overflow-hidden" padding="lg">
-                <div className="absolute top-0 right-0 w-72 h-72 bg-gradient-to-bl from-accent-blue/10 to-transparent rounded-full blur-3xl" />
-                <div className="relative">
-                  <div className="flex items-start justify-between mb-6">
-                    <div>
-                      <Badge variant="primary" className="mb-2">ENEM Oficial</Badge>
-                      <h2 className="font-display text-display-lg text-text">Simulado ENEM Completo</h2>
-                      <p className="text-text-muted mt-2">180 questões em quatro áreas • 5h de prova objetiva • Redação opcional e nota TRI estimada</p>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
-                        <div className="font-display text-display-md text-text">180</div>
-                        <div className="text-ui-xs text-text-muted">Questões</div>
-                      </div>
-                      <div className="w-px h-12 bg-border mx-4" />
-                      <div className="text-right">
-                        <div className="font-display text-display-md text-text">5h</div>
-                        <div className="text-ui-xs text-text-muted">Duração Total</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Areas */}
-                  <div className="grid grid-cols-2 gap-4 mb-6">
-                    {ENEM_AREAS.map((area) => {
-                      const Icon = area.icon
-                      return (
-                        <div key={area.id} className="p-4 bg-bg-soft rounded-radius-lg border border-border/50 hover:border-accent-blue/30 transition-colors group relative overflow-hidden">
-                          <div className="absolute inset-0 bg-gradient-to-br from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                          <div className="relative flex items-center gap-3 mb-3">
-                            <div className="w-10 h-10 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(area.color)}>
-                              <Icon className="w-5 h-5" />
-                            </div>
-                          <div>
-                            <h4 className="font-medium text-text group-hover:text-accent-blue transition-colors">{area.name}</h4>
-                            <p className="text-ui-xs text-text-muted">{area.questions} questões • {area.time}</p>
-                          </div>
-                        </div>
-                        <Progress value={area.weight} max={100} size="sm" variant={area.color === '#0052CC' ? 'primary' : 'default'} className="relative" />
-                        <div className="relative flex items-center justify-between text-ui-xs text-text-muted mt-2">
-                          <span>Peso: {area.weight}%</span>
-                          <span>{area.questions} questões</span>
-                        </div>
-                      </div>
-                    )
-                  })}
-                  </div>
-
-                  {/* Redação */}
-                  <div className="p-4 bg-gradient-to-r from-accent-blue/10 to-amber-500/10 rounded-radius-lg border border-accent-blue/20 mb-6 group relative overflow-hidden">
-                    <div className="absolute inset-0 bg-gradient-to-br from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                    <div className="relative flex items-center justify-between">
-                      <div className="relative flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-radius-lg bg-gradient-to-br from-accent-blue to-amber-500 flex items-center justify-center group-hover:scale-110 transition-transform">
-                          <FileText className="w-5 h-5 text-white" />
-                        </div>
-                        <div>
-                          <h4 className="font-medium text-text group-hover:text-accent-blue transition-colors">Redação de treino ENEM</h4>
-                          <p className="text-ui-xs text-text-muted">Proposta de intervenção social • 5 competências × 200 pts</p>
-                        </div>
-                      </div>
-                      <Badge variant="primary" className="group-hover:scale-105 transition-transform">Opcional</Badge>
-                    </div>
-                  </div>
-
-                  {/* Start Button */}
-                  <div className="flex flex-wrap gap-3">
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-ui-xs text-text-muted">Selecionar simulado:</span>
-                        <select
-                          value={enemSimuladoIndex}
-                          onChange={(e) => setEnemSimuladoIndex(parseInt(e.target.value))}
-                          className="text-ui-xs text-text bg-bg-soft border border-border rounded px-2 py-1"
-                        >
-                          {[...Array(MOCK_EXAM_EDITIONS)].map((_, i) => (
-                            <option key={i} value={i}>Simulado {i + 1}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <Button size="lg" className="flex-1 min-w-[200px] group" onClick={() => openExam('enem', enemSimuladoIndex)}>
-                        <PlayCircle className="w-5 h-5 mr-2 group-hover:scale-110 transition-transform" />
-                        Iniciar ENEM Completo
-                      </Button>
-                    </div>
-                    <Button variant="secondary" className="group" onClick={() => console.log('Schedule ENEM')}>
-                      <Calendar className="w-5 h-5 mr-2 group-hover:scale-110 transition-transform" />
-                      Agendar
-                    </Button>
-                    <Button variant="ghost" className="group" onClick={() => console.log('Simulated ENEM')}>
-                      <Eye className="w-5 h-5 mr-2 group-hover:scale-110 transition-transform" />
-                      Ver Gabarito
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-
-              {/* Tips Card */}
-              <Card variant="elevated" className="border-l-4 border-accent-blue relative overflow-hidden group">
-                <div className="absolute inset-0 bg-gradient-to-r from-accent-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="relative p-6">
-                  <div className="relative flex items-start gap-4">
-                    <div className="w-10 h-10 rounded-radius-lg bg-accent-blue/10 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
-                      <Brain className="w-5 h-5 text-accent-blue" />
-                    </div>
-                    <div className="relative">
-                      <h3 className="font-medium text-text mb-2 group-hover:text-accent-blue transition-colors">Dicas para o ENEM</h3>
-                      <ul className="space-y-2 text-ui-sm text-text-muted">
-                        <li className="flex items-center gap-2 group"><CheckCircle className="w-4 h-4 text-accent-blue flex-shrink-0 group-hover:scale-110 transition-transform" /> Leia a redação primeiro (20 min) para ativar o cérebro</li>
-                        <li className="flex items-center gap-2 group"><CheckCircle className="w-4 h-4 text-accent-blue flex-shrink-0 group-hover:scale-110 transition-transform" /> Faça as fáceis primeiro, marque as difíceis para voltar</li>
-                        <li className="flex items-center gap-2 group"><CheckCircle className="w-4 h-4 text-accent-blue flex-shrink-0 group-hover:scale-110 transition-transform" /> Controle o tempo: ~1min/questão nas exatas, ~1:30 nas humanas</li>
-                        <li className="flex items-center gap-2 group"><CheckCircle className="w-4 h-4 text-accent-blue flex-shrink-0 group-hover:scale-110 transition-transform" /> Redação: agente + modo + efeito + detalhamento = 200 pts</li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            </div>
-
-            {/* Sidebar */}
-            <div className="space-y-6">
-              {/* Last Result */}
-              <Card variant="elevated" className="relative overflow-hidden group">
-                <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="relative p-6 border-b border-border">
-                  <Badge variant="default" className="mb-2">Último Resultado</Badge>
-                  <h3 className="font-display text-display-sm text-text">Simulado ENEM</h3>
-                </div>
-                <div className="relative p-6">
-                  {lastEnem && (
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between p-4 bg-gradient-to-r from-accent-blue/10 to-amber-500/10 rounded-radius-lg group relative overflow-hidden">
-                        <div className="absolute inset-0 bg-gradient-to-br from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                        <div className="relative">
-                          <div className="font-display text-display-lg text-text">{lastEnem.score}</div>
-                          <div className="text-ui-sm text-text-muted">Média TRI • {lastEnem.date}</div>
-                        </div>
-                        <div className="relative text-right">
-                          <div className="font-display text-display-md text-amber-500">
-                          {lastEnem.redação?.total ?? 880}
-                        </div>
-                          <div className="text-ui-xs text-text-muted">Redação</div>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-4 gap-3">
-                        {ENEM_AREAS.map(area => (
-                          <div key={area.id} className="p-3 bg-bg-soft rounded-radius-lg text-center group">
-                            <div className="font-display text-display-sm text-text group-hover:text-accent-blue transition-colors">{lastEnem.areas[area.id]}</div>
-                            <div className="text-ui-xs text-text-muted">{area.name}</div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  <Button variant="ghost" className="w-full mt-4 group" onClick={() => console.log('Ver detalhes')}>
-                    <Eye className="w-4 h-4 mr-2 group-hover:scale-110 transition-transform" /> Ver Relatório Completo
-                  </Button>
-                </div>
-              </Card>
-
-              {/* Next Simulation */}
-              <Card variant="elevated" className="border-l-4 border-amber-500 relative overflow-hidden group">
-                <div className="absolute inset-0 bg-gradient-to-r from-amber-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="relative p-6">
-                  <div className="relative flex items-start gap-4">
-                    <div className="w-12 h-12 rounded-radius-lg bg-amber-500/10 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
-                      <Calendar className="w-6 h-6 text-amber-500" />
-                    </div>
-                    <div className="relative">
-                      <h3 className="font-medium text-text mb-2 group-hover:text-accent-blue transition-colors">Próximo Simulado Sugerido</h3>
-                      <p className="text-text-muted mb-4">Baseado no seu ritmo, o ideal é fazer um simulado completo a cada 2 semanas.</p>
-                      <div className="flex items-center gap-4 text-ui-sm text-text-muted">
-                        <span className="flex items-center gap-1"><Calendar className="w-4 h-4" /> Próximo: Sábado</span>
-                        <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> 08:00 - 13:30</span>
-                      </div>
-                    </div>
-                  </div>
-                  <Button variant="secondary" className="mt-4 w-full group">Agendar Próximo <Calendar className="w-4 h-4 ml-2 group-hover:scale-110 transition-transform" /></Button>
-                </div>
-              </Card>
-
-              {/* Quick Stats */}
-              <Card variant="elevated" className="relative overflow-hidden group">
-                <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="relative p-6">
-                  <h3 className="font-medium text-text mb-4 group-hover:text-accent-blue transition-colors">Suas Estatísticas ENEM</h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="p-3 bg-bg-soft rounded-radius-lg group">
-                      <div className="font-display text-display-sm text-text group-hover:text-accent-blue transition-colors">{simuladoHistory.filter(s => s.type === 'ENEM').length}</div>
-                      <div className="text-ui-xs text-text-muted">Simulados Feitos</div>
-                    </div>
-                    <div className="p-3 bg-bg-soft rounded-radius-lg group">
-                      <div className="font-display text-display-sm text-text group-hover:text-accent-blue transition-colors">{lastEnem ? Math.max(0, lastEnem.score - (simuladoHistory.find(s => s.type === 'ENEM' && s.id !== lastEnem.id)?.score || 0)) : 0} pts</div>
-                      <div className="text-ui-xs text-text-muted">Evolução Total</div>
-                    </div>
-                    <div className="p-3 bg-bg-soft rounded-radius-lg group">
-                      <div className="font-display text-display-sm text-text group-hover:text-accent-blue transition-colors">{lastEnem ? Math.round(Object.values(lastEnem.areas).reduce((a, b) => a + b, 0) / 4 / 1000 * 100) : 0}%</div>
-                      <div className="text-ui-xs text-text-muted">Acerto Médio</div>
-                    </div>
-                    <div className="p-3 bg-bg-soft rounded-radius-lg group">
-                      <div className="font-display text-display-sm text-text group-hover:text-accent-blue transition-colors">5h 12min</div>
-                      <div className="text-ui-xs text-text-muted">Tempo Médio/Dia</div>
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            </div>
-          </div>
-        </TabPanel>
-
-        {/* SAT Tab */}
-        <TabPanel value="sat" activeValue={activeTab}>
-          <div className="grid lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 space-y-6">
-              <Card variant="elevated" className="relative overflow-hidden" padding="lg">
-                <div className="absolute top-0 right-0 w-72 h-72 bg-gradient-to-bl from-purple-500/10 to-transparent rounded-full blur-3xl" />
-                <div className="relative">
-                  <div className="flex items-start justify-between mb-6">
-                    <div>
-                      <Badge variant="primary" className="mb-2">SAT Digital</Badge>
-                      <h2 className="font-display text-display-lg text-text">Simulado SAT Digital</h2>
-                      <p className="text-text-muted mt-2">Duas seções, quatro módulos cronometrados e nota estimada</p>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
-                        <div className="font-display text-display-md text-text">{satTotalQuestions}</div>
-                        <div className="text-ui-xs text-text-muted">Questões</div>
-                      </div>
-                      <div className="w-px h-12 bg-border mx-4" />
-                      <div className="text-right">
-                        <div className="font-display text-display-md text-text">2h14</div>
-                        <div className="text-ui-xs text-text-muted">Duração Total</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4 mb-6">
-                    {SAT_MODULES.map((module, i) => (
-                      <div key={module.id} className={cn('p-4 rounded-radius-lg border transition-colors group relative overflow-hidden', i < 2 ? 'border-purple-500/30 bg-purple-500/5' : 'border-accent-blue/30 bg-accent-blue/5')}>
-                        <div className="absolute inset-0 bg-gradient-to-br from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                        <div className="relative flex items-center gap-3 mb-3">
-                          <div className="w-10 h-10 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(module.color)}>
-                            {module.icon && <module.icon className="w-5 h-5" />}
-                          </div>
-                          <div className="relative flex-1">
-                            <h4 className="font-medium text-text group-hover:text-accent-blue transition-colors">{module.name}</h4>
-                            <p className="text-ui-xs text-text-muted">{module.questions} questões • {module.time}</p>
-                          </div>
-                        </div>
-                        <div className="relative flex items-center gap-2">
-                          <Badge variant="primary" className="text-ui-xs group-hover:scale-105 transition-transform">Cronometrado</Badge>
-                          <Progress value={50} max={100} size="sm" className="w-24 relative" variant="primary" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-wrap gap-3">
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-ui-xs text-text-muted">Selecionar simulado:</span>
-                        <select
-                          value={satSimuladoIndex}
-                          onChange={(e) => setSatSimuladoIndex(parseInt(e.target.value))}
-                          className="text-ui-xs text-text bg-bg-soft border border-border rounded px-2 py-1"
-                        >
-                          {[...Array(MOCK_EXAM_EDITIONS)].map((_, i) => (
-                            <option key={i} value={i}>Simulado {i + 1}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <Button size="lg" className="flex-1 min-w-[200px] group" onClick={() => openExam('sat', satSimuladoIndex)}>
-                        <PlayCircle className="w-5 h-5 mr-2 group-hover:scale-110 transition-transform" />
-                        Iniciar SAT Completo
-                      </Button>
-                    </div>
-                    <Button variant="secondary" className="group" onClick={() => console.log('Schedule SAT')}>
-                      <Calendar className="w-5 h-5 mr-2 group-hover:scale-110 transition-transform" />
-                      Agendar
-                    </Button>
-                    <Button variant="ghost" className="group" onClick={() => console.log('Practice SAT')}>
-                      <Target className="w-5 h-5 mr-2 group-hover:scale-110 transition-transform" />
-                      Módulo Avulso
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-
-              <Card variant="elevated" className="border-l-4 border-purple-500 relative overflow-hidden group">
-                <div className="absolute inset-0 bg-gradient-to-r from-purple-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="relative p-6">
-                  <div className="relative flex items-start gap-4">
-                    <div className="w-10 h-10 rounded-radius-lg bg-purple-500/10 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform">
-                      <Brain className="w-5 h-5 text-purple-400" />
-                    </div>
-                    <div className="relative">
-                      <h3 className="font-medium text-text mb-2 group-hover:text-accent-blue transition-colors">Como funciona o simulado SAT</h3>
-                      <ul className="space-y-2 text-ui-sm text-text-muted">
-                        <li className="flex items-center gap-2 group"><CheckCircle className="w-4 h-4 text-purple-400 flex-shrink-0 group-hover:scale-110 transition-transform" /> Cada edição tem módulos definidos antes do início</li>
-                        <li className="flex items-center gap-2 group"><CheckCircle className="w-4 h-4 text-purple-400 flex-shrink-0 group-hover:scale-110 transition-transform" /> Ritmo é crucial: 1:11 min/questão (R&W) e 1:35 (Math)</li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            </div>
-          </div>
-        </TabPanel>
-
-        {/* History Tab */}
-        <TabPanel value="history" activeValue={activeTab}>
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
+      {view === 'history' ? <ExamHistory key={user?.id} demoResults={demoResults} onChooseExam={() => setView('enem')} /> :
+        exam && (
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <section aria-labelledby="exam-title" className="space-y-4 rounded-radius-xl relative overflow-hidden border border-accent-blue/30 bg-gradient-to-br from-accent-blue/10 via-bg-card to-bg-card shadow-glow-blue p-5 sm:p-6">
               <div>
-                <Badge variant="default" className="mb-2">Histórico Completo</Badge>
-                <h2 className="font-display text-display-sm text-text">Todos os seus simulados</h2>
+                <h2 id="exam-title" className="font-display text-2xl font-semibold text-text">{exam.title}</h2>
+                <p className="mt-1 text-sm text-text-muted">{exam.description}</p>
               </div>
-              <div className="flex gap-2">
-                <Button variant="ghost" size="sm" className="group"><Filter className="w-4 h-4 group-hover:rotate-90 transition-transform" /> Filtrar</Button>
-                <Button variant="ghost" size="sm" className="group"><Download className="w-4 h-4 group-hover:scale-110 transition-transform" /> Exportar CSV</Button>
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="outline"><BookOpen className="h-4 w-4" aria-hidden="true" />{exam.count} questões</Badge>
+                <Badge variant="outline"><Clock className="h-4 w-4" aria-hidden="true" />{exam.duration} de prova</Badge>
               </div>
-            </div>
-
-            <div className="space-y-4">
-              {simuladoHistory.map((sim, i) => {
-                const typeColor = sim.type === 'ENEM' ? 'var(--accent-blue)' : '#7E22CE'
-                const TypeIcon = sim.type === 'ENEM' ? Target : Trophy
-                return (
-                  <Card key={sim.id} variant="elevated" className="simulados-card group relative overflow-hidden">
-                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                    <div className="relative p-6">
-                      <div className="relative flex items-center justify-between">
-                        <div className="relative flex items-center gap-4">
-                          <div className="w-12 h-12 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(typeColor)}>
-                            {TypeIcon && <TypeIcon className="w-6 h-6" />}
-                          </div>
-                          <div className="relative">
-                            <div className="flex items-center gap-3">
-                              <Badge variant={sim.type === 'ENEM' ? 'primary' : 'info'} className="group-hover:scale-105 transition-transform">{sim.type}</Badge>
-                              <span className="font-medium text-text group-hover:text-accent-blue transition-colors">{sim.type === 'ENEM' ? `Média TRI: ${sim.score}` : `Total: ${sim.score}`}</span>
-                            </div>
-                            <p className="text-ui-sm text-text-muted">{sim.date} • {sim.status}</p>
-                          </div>
-                        </div>
-                        <div className="relative flex items-center gap-3">
-                          {sim.type === 'ENEM' && (
-                            <div className="relative flex items-center gap-4">
-                              {ENEM_AREAS.map(a => (
-                                <div key={a.id} className="relative text-center group">
-                                  <div className="font-display text-display-sm text-text group-hover:text-accent-blue transition-colors">{sim.areas[a.id] ?? '—'}</div>
-                                  <div className="text-ui-xs text-text-muted">{a.name.slice(0,3)}</div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                          {sim.type === 'SAT' && (
-                            <div className="relative flex items-center gap-4">
-                              <div className="relative text-center group">
-                                <div className="font-display text-display-sm text-purple-400 group-hover:text-accent-blue transition-colors">{sim.areas.rw ?? '—'}</div>
-                                <div className="text-ui-xs text-text-muted">R&W</div>
-                              </div>
-                              <div className="w-px h-8 bg-border mx-4" />
-                              <div className="relative text-center group">
-                                <div className="font-display text-display-sm text-accent-blue group-hover:text-purple-400 transition-colors">{sim.areas.math ?? '—'}</div>
-                                <div className="text-ui-xs text-text-muted">Math</div>
-                              </div>
-                            </div>
-                          )}
-                          <div className="relative flex items-center gap-3">
-                            {sim.redação && (
-                              <div className="relative flex items-center gap-1 group">
-                                <FileText className="w-4 h-4 text-amber-500 group-hover:scale-110 transition-transform" />
-                                <span className="font-medium text-text group-hover:text-accent-blue transition-colors">
-                                  {sim.redação.total}
-                                </span>
-                              </div>
-                            )}
-                            <div className="relative flex gap-2">
-                              <Button variant="ghost" size="sm" className="group" onClick={() => console.log('Ver detalhes')}>
-                                <Eye className="w-4 h-4 mr-1 group-hover:scale-110 transition-transform" /> Ver
-                              </Button>
-                              <Button variant="ghost" size="sm" className="group" onClick={() => console.log('Baixar')}>
-                                <Download className="w-4 h-4 mr-1 group-hover:scale-110 transition-transform" /> PDF
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </Card>
-                )
-              })}
-              {simuladoHistory.length === 0 && (
-                <Card variant="elevated" className="p-12 text-center group relative overflow-hidden">
-                  <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                  <div className="relative">
-                    <Target className="w-16 h-16 mx-auto mb-4 text-text-muted/30" />
-                    <h3 className="font-display text-display-sm text-text mb-2">Nenhum simulado realizado</h3>
-                    <p className="text-text-muted mb-6">Faça seu primeiro simulado para acompanhar sua evolução</p>
-                    <Button variant="primary" className="group" onClick={() => setActiveTab('enem')}>
-                      <PlayCircle className="w-4 h-4 mr-2 group-hover:scale-110 transition-transform" /> Iniciar Primeiro Simulado
-                    </Button>
+              {draft && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-radius-lg border border-accent-blue/20 bg-bg-card p-3">
+                  <div>
+                    <p className="text-sm font-semibold text-text">{draft.finished ? 'Resultado pendente de envio' : 'Simulado em andamento'}</p>
+                    <p className="text-xs text-text-muted">Simulado {draft.edition + 1} salvo neste navegador</p>
                   </div>
-                </Card>
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" className="!text-white" onClick={() => openExam(view, draft.edition, true)}>Continuar {view.toUpperCase()}</Button>
+                    <Button size="sm" variant="secondary" onClick={() => openExam(view, draft.edition)}>Reiniciar</Button>
+                  </div>
+                </div>
               )}
-            </div>
-          </div>
-        </TabPanel>
-
-        {/* Config Tab */}
-        <TabPanel value="config" activeValue={activeTab}>
-          <div className="space-y-6">
-            <Card variant="elevated" className="relative overflow-hidden group">
-              <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="relative p-6 border-b border-border">
-                <h3 className="font-display text-display-sm text-text group-hover:text-accent-blue transition-colors">Configurações de Simulados</h3>
-                <p className="text-text-muted mt-1">Personalize como os simulados funcionam para você</p>
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="grid min-w-36 flex-1 gap-1 text-sm font-medium text-text sm:flex-none">
+                  Edição
+                  <select value={editions[view]}
+                    onChange={event => setEditions({ ...editions, [view]: Number(event.target.value) })}
+                    className="min-h-12 rounded-radius-md border border-border-strong bg-bg-card px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue">
+                    {Array.from({ length: MOCK_EXAM_EDITIONS }, (_, index) => (
+                      <option key={index} value={index}>Simulado {index + 1}</option>
+                    ))}
+                  </select>
+                </label>
+                <Button variant={draft ? 'secondary' : 'primary'} onClick={() => openExam(view, editions[view])}
+                  leftIcon={<PlayCircle className="h-5 w-5" />}
+                  className={draft ? 'w-full sm:w-auto' : 'w-full !text-white sm:w-auto'}>
+                  {exam.start}
+                </Button>
               </div>
-              <div className="relative p-6 space-y-6">
-                <div>
-                  <h4 className="font-medium text-text mb-4 group-hover:text-accent-blue transition-colors">Tempo & Cronômetro</h4>
-                  <div className="space-y-4">
-                    <label className="flex items-center justify-between group relative">
-                      <div className="relative">
-                        <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Cronômetro Visível</h5>
-                        <p className="text-ui-sm text-text-muted">Mostra tempo restante durante o simulado</p>
-                      </div>
-                      <input type="checkbox" defaultChecked className="w-5 h-5 rounded border-border text-accent-blue focus:ring-accent-blue group-hover:scale-110 transition-transform" />
-                    </label>
-                    <label className="flex items-center justify-between group relative">
-                      <div className="relative">
-                        <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Alertas de Tempo</h5>
-                        <p className="text-ui-sm text-text-muted">Avisa quando restam 30min, 15min, 5min</p>
-                      </div>
-                      <input type="checkbox" defaultChecked className="w-5 h-5 rounded border-border text-accent-blue focus:ring-accent-blue group-hover:scale-110 transition-transform" />
-                    </label>
-                    <label className="flex items-center justify-between group relative">
-                      <div className="relative">
-                        <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Auto-pausar ao sair da aba</h5>
-                        <p className="text-ui-sm text-text-muted">Pausa automático se trocar de janela</p>
-                      </div>
-                      <input type="checkbox" className="w-5 h-5 rounded border-border text-accent-blue focus:ring-accent-blue group-hover:scale-110 transition-transform" />
-                    </label>
-                  </div>
-                </div>
-
-                <Separator />
-
-                <div>
-                  <h4 className="font-medium text-text mb-4 group-hover:text-accent-blue transition-colors">Correção & Feedback</h4>
-                  <div className="space-y-4">
-                    <label className="flex items-center justify-between group relative">
-                      <div className="relative">
-                        <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Correção Imediata</h5>
-                        <p className="text-ui-sm text-text-muted">Mostra gabarito logo após cada questão</p>
-                      </div>
-                      <input type="checkbox" className="w-5 h-5 rounded border-border text-accent-blue focus:ring-accent-blue group-hover:scale-110 transition-transform" />
-                    </label>
-                    <label className="flex items-center justify-between group relative">
-                      <div className="relative">
-                        <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Explicação Detalhada</h5>
-                        <p className="text-ui-sm text-text-muted">Mostra resolução passo a passo após erro</p>
-                      </div>
-                      <input type="checkbox" defaultChecked className="w-5 h-5 rounded border-border text-accent-blue focus:ring-accent-blue group-hover:scale-110 transition-transform" />
-                    </label>
-                    <label className="flex items-center justify-between group relative">
-                      <div className="relative">
-                        <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Relatório de Competências (ENEM)</h5>
-                        <p className="text-ui-sm text-text-muted">Análise por competência cognitiva</p>
-                      </div>
-                      <input type="checkbox" defaultChecked className="w-5 h-5 rounded border-border text-accent-blue focus:ring-accent-blue group-hover:scale-110 transition-transform" />
-                    </label>
-                  </div>
-                </div>
-
-                <Separator />
-
-                <div>
-                  <h4 className="font-medium text-text mb-4 group-hover:text-accent-blue transition-colors">Notificações & Agendamento</h4>
-                  <div className="space-y-4">
-                    <label className="flex items-center justify-between group relative">
-                      <div className="relative">
-                        <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Lembrete de Simulado Agendado</h5>
-                        <p className="text-ui-sm text-text-muted">Notifica 1 dia e 1 hora antes</p>
-                      </div>
-                      <input type="checkbox" defaultChecked className="w-5 h-5 rounded border-border text-accent-blue focus:ring-accent-blue group-hover:scale-110 transition-transform" />
-                    </label>
-                    <label className="flex items-center justify-between group relative">
-                      <div className="relative">
-                        <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Sugestão Semanal de Simulado</h5>
-                        <p className="text-ui-sm text-text-muted">IA sugere melhor dia baseada no seu ritmo</p>
-                      </div>
-                      <input type="checkbox" defaultChecked className="w-5 h-5 rounded border-border text-accent-blue focus:ring-accent-blue group-hover:scale-110 transition-transform" />
-                    </label>
-                    <label className="flex items-center justify-between group relative">
-                      <div className="relative">
-                        <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Relatório Semanal por Email</h5>
-                        <p className="text-ui-sm text-text-muted">Resumo de desempenho enviado toda segunda</p>
-                      </div>
-                      <input type="checkbox" className="w-5 h-5 rounded border-border text-accent-blue focus:ring-accent-blue group-hover:scale-110 transition-transform" />
-                    </label>
-                  </div>
-                </div>
+              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 bg-accent-blue" />
+            </section>
+            <Card padding="none" className="p-5 sm:p-6">
+              <div className="flex items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-radius-lg bg-indigo-100 text-indigo-800">
+                  <ListChecks className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h3 className="font-display text-lg font-semibold text-text">Estrutura da prova</h3>
               </div>
+              <ol className="mt-2 divide-y divide-border">
+                {exam.sections.map((section, index) => (
+                  <li key={section.title} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 py-2.5 text-sm">
+                    <span className="font-medium text-text"><span className="mr-2 text-accent-blue">{index + 1}.</span>{section.title}</span>
+                    <span className="text-xs text-text-muted">{section.detail}</span>
+                  </li>
+                ))}
+              </ol>
             </Card>
           </div>
-        </TabPanel>
-      </div>
+        )}
     </div>
   )
 }

@@ -2,19 +2,32 @@ import type { StudySessionInput } from './study-progress'
 
 const DATABASE = 'adaptia-study'
 const STORE = 'pending'
+const STORAGE_TIMEOUT_MS = 3000
 
 type PendingStudy = { accountId: string; result: StudySessionInput }
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DATABASE, 1)
+    let timedOut = false
+    const timeout = window.setTimeout(() => {
+      timedOut = true
+      reject(new Error('O navegador demorou para abrir o armazenamento de sessões.'))
+    }, STORAGE_TIMEOUT_MS)
     request.onupgradeneeded = () => {
       request.result
         .createObjectStore(STORE, { keyPath: ['accountId', 'result.id'] })
         .createIndex('accountId', 'accountId')
     }
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      window.clearTimeout(timeout)
+      if (timedOut) request.result.close()
+      else resolve(request.result)
+    }
+    request.onerror = () => {
+      window.clearTimeout(timeout)
+      reject(request.error)
+    }
   })
 }
 

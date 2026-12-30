@@ -1,3 +1,5 @@
+import type { EnemFormat } from './enem-format'
+
 export type ExamMode = 'enem' | 'sat'
 
 export interface ExamDraft {
@@ -15,13 +17,14 @@ export interface ExamDraft {
   answers: Record<string, { answer: number | null; flagged: boolean }>
 }
 
-function key(owner: string, mode: ExamMode) {
-  return `adaptia-exam-draft-v1:${owner}:${mode}`
+function key(owner: string, mode: ExamMode, format?: EnemFormat) {
+  const suffix = mode === 'enem' && format && format !== 'full' ? `:${format}` : ''
+  return `adaptia-exam-draft-v1:${owner}:${mode}${suffix}`
 }
 
-export function readExamDraft(owner: string, mode: ExamMode): ExamDraft | null {
+export function readExamDraft(owner: string, mode: ExamMode, format?: EnemFormat): ExamDraft | null {
   try {
-    const draft = JSON.parse(localStorage.getItem(key(owner, mode)) ?? 'null') as ExamDraft | null
+    const draft = JSON.parse(localStorage.getItem(key(owner, mode, format)) ?? 'null') as ExamDraft | null
     if (!draft || !draft.answers || typeof draft.sessionId !== 'string' ||
       typeof draft.entry !== 'string' || !Array.isArray(draft.completedModules) ||
       ![draft.edition, draft.index, draft.module, draft.breakTime, draft.remaining, draft.elapsed]
@@ -33,18 +36,18 @@ export function readExamDraft(owner: string, mode: ExamMode): ExamDraft | null {
   }
 }
 
-export function writeExamDraft(owner: string, mode: ExamMode, draft: ExamDraft) {
+export function writeExamDraft(owner: string, mode: ExamMode, draft: ExamDraft, format?: EnemFormat) {
   try {
-    localStorage.setItem(key(owner, mode), JSON.stringify(draft))
+    localStorage.setItem(key(owner, mode, format), JSON.stringify(draft))
   } catch {
     // Storage may be unavailable in private or restricted browser sessions.
   }
 }
 
-export function clearExamDraft(owner: string, mode: ExamMode, sessionId?: string) {
+export function clearExamDraft(owner: string, mode: ExamMode, sessionId?: string, format?: EnemFormat) {
   try {
-    if (sessionId && readExamDraft(owner, mode)?.sessionId !== sessionId) return
-    localStorage.removeItem(key(owner, mode))
+    if (sessionId && readExamDraft(owner, mode, format)?.sessionId !== sessionId) return
+    localStorage.removeItem(key(owner, mode, format))
   } catch {
     // Storage may be unavailable.
   }

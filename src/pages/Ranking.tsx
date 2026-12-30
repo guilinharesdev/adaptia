@@ -23,15 +23,17 @@ export function Ranking() {
   const showSeason = !isDemo && view === 'season'
 
   return (
-    <div className="space-y-4">
-      <header>
-        <h1 className="font-display text-display-lg text-text">Ranking</h1>
+    <div className="mx-auto max-w-5xl space-y-5">
+      <header className="space-y-3">
+        <Badge variant="outline">{showSeason ? 'Temporada ativa' : 'Classificação por XP'}</Badge>
+        <h1 className="font-display text-4xl font-bold tracking-tight text-text sm:text-display-lg">Ranking <span className="text-gradient">de estudos</span></h1>
+        <p className="max-w-xl text-text-muted">Acompanhe sua posição e o progresso da comunidade NEON.</p>
       </header>
       {!isDemo && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Tipo de classificação">
-          <Button variant={showSeason ? 'primary' : 'secondary'} aria-pressed={showSeason}
+          <Button variant={showSeason ? 'primary' : 'secondary'} className={showSeason ? '!text-white' : undefined} aria-pressed={showSeason}
             onClick={() => setView('season')}>Temporada</Button>
-          <Button variant={showSeason ? 'secondary' : 'primary'} aria-pressed={!showSeason}
+          <Button variant={showSeason ? 'secondary' : 'primary'} className={!showSeason ? '!text-white' : undefined} aria-pressed={!showSeason}
             onClick={() => setView('xp')}>Ranking por XP</Button>
         </div>
       )}

@@ -283,8 +283,8 @@ async function main() {
     await call('Page.reload', {})
     await wait("Boolean(document.querySelector('main h1'))")
     for (const [section, heading] of [
-      ['/dashboard', 'Seu painel'], ['/estudar', 'O que vamos estudar'], ['/revisao', 'Hora de revisar'],
-      ['/desempenho', 'Sua radiografia'], ['/simulados', 'Teste seu desempenho'],
+      ['/dashboard', 'Olá,'], ['/estudar', 'O que vamos estudar'], ['/revisao', 'Hora de revisar'],
+      ['/desempenho', 'Seu desempenho'], ['/simulados', 'Simulados'],
       ['/ranking', 'Ranking'], ['/perfil', 'Seu perfil'],
     ]) {
       await run(`document.querySelector('nav[aria-label="Menu principal"] a[href="${section}"]').click()`)
@@ -326,9 +326,43 @@ async function main() {
     await wait("document.querySelector('main h1')?.textContent === 'Acesso restrito'")
     console.log('Chrome: autenticação, demonstração, carregamento, histórico vazio, falha da API, estudo, revisão e logout passaram.')
 
+    const chooseEnemFormat = format => run(`(() => {
+      const select = document.querySelector('select:has(option[value="day1"])')
+      select.value = ${JSON.stringify(format)}
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
     const examToken = (await sessionCookie()).value
     await go('/simulados')
     await onPage('/simulados')
+    await wait(`Boolean(${button('Iniciar Dia 1')})`)
+    await clickButton('Iniciar Dia 1')
+    await wait("document.body.textContent.includes('0/90 respondidas')")
+    assert.ok(await run(`Boolean(${button('Ir para Redação')})`))
+    await go('/simulados')
+    await wait(`Boolean(${button('Continuar ENEM')})`)
+    await chooseEnemFormat('day2')
+    await clickButton('Iniciar Dia 2')
+    await wait("document.body.textContent.includes('0/90 respondidas')")
+    assert.ok(!(await run(`Boolean(${button('Ir para Redação')})`)))
+    await go('/simulados')
+    await wait(`Boolean(${button('Continuar ENEM')})`)
+    await chooseEnemFormat('MT')
+    await clickButton('Iniciar Matemática')
+    await wait("document.body.textContent.includes('0/45 respondidas')")
+    await answerMockBlock(45, 'Concluir sessão')
+    await clickButton('Ver Desempenho')
+    await onPage('/desempenho')
+    const mathMock = (await loadState(examToken)).studySessions.find(session => session.enemFormat === 'MT')
+    assert.equal(mathMock.answers.length, 45)
+    assert.ok(mathMock.answers.every(answer => answer.questionId.split('-')[1] === 'MT'))
+    await go('/simulados')
+    await wait(`Boolean(${button('Continuar ENEM')})`)
+    await chooseEnemFormat('full')
+    await wait(`Boolean(${button('Iniciar ENEM Completo')})`)
+    await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
+    await wait(`innerWidth === 390 && ${button('Iniciar ENEM Completo')}.getBoundingClientRect().bottom < innerHeight`)
+    assert.equal(await run('document.documentElement.scrollWidth'), await run('document.documentElement.clientWidth'))
+    await call('Emulation.clearDeviceMetricsOverride', {})
     await clickButton('Iniciar ENEM Completo')
     await wait(`${options}.length > 0`)
     assert.match(await run("document.querySelector('span.font-mono').textContent"), /^(300:00|299:\d\d)$/)
@@ -338,10 +372,14 @@ async function main() {
     const resumedEnem = await run("document.querySelector('.quiz-card h2').textContent")
     await go('/simulados')
     await onPage('/simulados')
+    await wait(`Boolean(${button('Iniciar Dia 1')})`)
+    await chooseEnemFormat('full')
     await clickButton('Continuar ENEM')
     await wait(`document.querySelector('.quiz-card h2')?.textContent === ${JSON.stringify(resumedEnem)}`)
     await go('/simulados')
     await onPage('/simulados')
+    await wait(`Boolean(${button('Iniciar Dia 1')})`)
+    await chooseEnemFormat('full')
     await wait(`Boolean(${button('Iniciar ENEM Completo')})`)
     await chooseEdition(1)
     await run('window.confirm = () => true')
@@ -368,7 +406,7 @@ async function main() {
     })
     await clickButton('Ver Desempenho')
     await onPage('/desempenho')
-    const enem = (await loadState(examToken)).studySessions.find(session => session.type === 'ENEM')
+    const enem = (await loadState(examToken)).studySessions.find(session => session.enemFormat === 'full')
     assert.equal(new Set(enem.answers.map(answer => answer.questionId)).size, 180)
     for (const area of ['LC', 'CH', 'CN', 'MT']) {
       assert.equal(enem.answers.filter(answer => answer.questionId.split('-')[1] === area).length, 45)
@@ -414,6 +452,12 @@ async function main() {
     assert.equal(new Set(sat.answers.map(answer => answer.questionId)).size, 98)
     assert.equal(sat.answers.filter(answer => answer.questionId.split('-')[1] === 'RW').length, 54)
     assert.equal(sat.answers.filter(answer => answer.questionId.split('-')[1] === 'MA').length, 44)
+    await go('/simulados')
+    await onPage('/simulados')
+    await clickButton('Histórico')
+    await wait("Array.from(document.querySelectorAll('main summary')).some(row => row.textContent.includes('Simulado SAT'))")
+    await run("Array.from(document.querySelectorAll('main summary')).find(row => row.textContent.includes('Simulado SAT')).click()")
+    await wait("document.querySelector('main details[open]')?.textContent.includes('/98 acertos')")
     console.log('Chrome: edições, cronômetros, quatro áreas do ENEM, quatro módulos do SAT e resultados persistidos.')
   } finally {
     ws.close()

@@ -1,52 +1,29 @@
-"use client";
-
-import { useState, useEffect } from 'react'
-import { gsap } from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { Brain, ChevronDown, PlayCircle, Settings, Target, Zap } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
-import { SUBJECTS, MOCK_USER } from '../lib/utils'
+import { SUBJECTS, cn, iconTint } from '../lib/utils'
 import { getQuestionsBySubject } from '../lib/questions'
-import { getUserData, getSubjectIcon, getSubjectColor, getSubjectName, SUBJECT_ICONS } from '../lib/user-data'
+import { getUserData, SUBJECT_ICONS } from '../lib/user-data'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Badge } from '../components/ui/Badge'
-import { Progress } from '../components/ui/Progress'
-import { Tabs, TabPanel } from '../components/ui/Tabs'
-import { Avatar } from '../components/ui/Avatar'
-import { Skeleton } from '../components/ui/Skeleton'
-import { Separator } from '../components/ui/Separator'
-import { cn, iconTint } from '../lib/utils'
-import {
-  BookOpen,
-  Brain,
-  Zap,
-  Target,
-  TrendingUp,
-  ArrowRight,
-  Filter,
-  ChevronDown,
-  CheckCircle,
-  Clock,
-  PlayCircle,
-  Settings,
-  RefreshCw,
-  Star,
-  Trophy,
-} from 'lucide-react'
 
-gsap.registerPlugin(ScrollTrigger)
+const DIFFICULTY = [
+  { id: 'mixed', label: 'Mista' },
+  { id: 'easy', label: 'Fácil' },
+  { id: 'medium', label: 'Média' },
+  { id: 'hard', label: 'Difícil' },
+] as const
 
 const STUDY_MODES = [
-  { id: 'adaptive', name: 'Adaptativo', desc: 'IA escolhe tópico e dificuldade baseada no seu θ', icon: Brain, color: 'var(--accent-blue)', recommended: true },
-  { id: 'review', name: 'Revisão Dirigida', desc: 'Foca nos seus tópicos mais fracos (θ < 4.0)', icon: Target, color: '#B45309', recommended: false },
-  { id: 'weakness', name: 'Correção de Falhas', desc: 'Sessão intensiva no seu tópico mais crítico', icon: Zap, color: '#B91C1C', recommended: false },
-  { id: 'custom', name: 'Personalizado', desc: 'Você escolhe matéria, tópico e dificuldade', icon: Settings, color: '#7E22CE', recommended: false },
+  { id: 'adaptive', name: 'Adaptativo', desc: 'Ajusta as questões ao seu nível.', icon: Brain, color: 'var(--accent-blue)' },
+  { id: 'review', name: 'Revisão Dirigida', desc: 'Pratique os tópicos com menor proficiência.', icon: Target, color: '#B45309' },
+  { id: 'weakness', name: 'Correção de Falhas', desc: 'Concentre-se no tópico mais crítico.', icon: Zap, color: '#B91C1C' },
+  { id: 'custom', name: 'Personalizado', desc: 'Escolha os tópicos e a dificuldade.', icon: Settings, color: '#7E22CE' },
 ]
 
 export function Estudar() {
-  gsap.registerPlugin(ScrollTrigger)
-
   const { user } = useAuth()
   const navigate = useNavigate()
   const focus = useLocation().state?.focus
@@ -59,34 +36,20 @@ export function Estudar() {
   const [topicSearch, setTopicSearch] = useState('')
   const [questionCount, setQuestionCount] = useState(10)
   const [difficulty, setDifficulty] = useState<'mixed' | 'easy' | 'medium' | 'hard'>('mixed')
-  const [mounted, setMounted] = useState(false)
 
-  // Get real user data
-  const userData = getUserData(user)
-  const { topics: topicPerformance, reviews } = userData
-  const weakTopics = topicPerformance.filter(t => t.state === 'weak')
-  const practiceFocus = [...weakTopics].sort((a, b) => a.theta - b.theta).find(topic => {
-    const subject = SUBJECTS.find(item => item.id === topic.subject)
-    return subject && getQuestionsBySubject(subject.id).some(question => question.topic === topic.topic)
-  })
-  const currentSubject = SUBJECTS.find(s => s.id === activeSubject)
+  const weakTopics = getUserData(user).topics.filter(topic => topic.state === 'weak')
   const subjectTopics = [...new Set(getQuestionsBySubject(activeSubject).map(question => question.topic))]
     .sort((a, b) => a.localeCompare(b, 'pt-BR'))
   const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
   const visibleTopics = subjectTopics.filter(topic => normalize(topic).includes(normalize(topicSearch.trim())))
-  const subjectWeakTopics = weakTopics.filter(w => w.subject === activeSubject)
+  const subjectWeakTopics = weakTopics.filter(topic => topic.subject === activeSubject)
+  const practiceFocus = weakTopics.sort((a, b) => a.theta - b.theta).find(topic => {
+    const subject = SUBJECTS.find(item => item.id === topic.subject)
+    return subject && getQuestionsBySubject(subject.id).some(question => question.topic === topic.topic)
+  })
 
-  useEffect(() => {
-    setMounted(true)
-    const ctx = gsap.context(() => {
-      gsap.fromTo('.study-card', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.05, ease: 'power3.out' })
-      gsap.fromTo('.mode-card', { opacity: 0, scale: 0.95 }, { opacity: 1, scale: 1, duration: 0.3, stagger: 0.04, ease: 'back.out(1.5)' })
-      gsap.fromTo('.subject-btn', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3, stagger: 0.03, ease: 'power3.out', delay: 0.1 })
-    })
-    return () => ctx.revert()
-  }, [])
-
-  const handleStartSession = (mode = activeMode) => {
+  const handleStartSession = () => {
+    const mode = activeMode
     let topics = selectedTopics
     if (mode === 'adaptive' && topics.length === 0) {
       // Modo adaptativo sem tópicos escolhidos: foca nos mais fracos (θ mais baixo),
@@ -102,388 +65,143 @@ export function Estudar() {
     setSelectedTopics(prev => prev.includes(topic) ? prev.filter(t => t !== topic) : [...prev, topic])
   }
 
-  const colorMap: Record<string, string> = {
-    'accent-blue': 'var(--accent-blue)',
-    'amber': 'var(--accent-amber, #f59e0b)',
-    'red': 'var(--accent-red, #ef4444)',
-    'purple': 'var(--accent-purple, #a855f7)',
-    'teal': 'var(--accent-teal, #00D4AA)',
-    'orange': 'var(--accent-orange, #FF6B35)',
-  }
-
-  if (!mounted) {
-    return (
-      <div className="space-y-6 lg:space-y-8">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-          <div className="space-y-4">
-            <div className="h-6 w-32 bg-bg-soft rounded animate-pulse" />
-            <div className="h-10 w-80 bg-bg-soft rounded animate-pulse" />
-          </div>
-          <div className="h-12 w-48 bg-bg-soft rounded animate-pulse" />
-        </div>
-        <section>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[...Array(4)].map((_, i) => (
-              <Card key={i} variant="elevated" className="mode-card animate-pulse" padding="lg" />
-            ))}
-          </div>
-        </section>
-      </div>
-    )
-  }
+  const custom = activeMode === 'custom'
 
   return (
-    <div className="space-y-6 lg:space-y-8">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-        <div>
-          <Badge variant="primary" className="mb-3">Modo Estudo</Badge>
-          <h1 className="font-display text-display-lg text-text">O que vamos <span className="text-gradient">estudar hoje</span>?</h1>
-          <p className="text-text-muted mt-2 max-w-xl">Escolha um modo, a IA cuida do resto. Dificuldade, tópico e ritmo — tudo calibrado no seu θ.</p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Button variant="ghost" size="sm" className="group"><Filter className="w-4 h-4 group-hover:rotate-90 transition-transform" /> Filtros</Button>
-          <Button variant="ghost" size="sm" className="group"><RefreshCw className="w-4 h-4 group-hover:rotate-180 transition-transform" /> Resetar</Button>
-        </div>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-5">
+      <header className="space-y-3">
+        <Badge variant="outline">Modo estudo</Badge>
+        <h1 className="font-display text-4xl font-bold tracking-tight text-text sm:text-display-lg">
+          O que vamos <span className="text-gradient">estudar hoje</span>?
+        </h1>
+      </header>
 
-      {/* Study Modes */}
-      <section className="study-card">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <Badge variant="default" className="mb-2">Escolha seu Modo</Badge>
-            <h2 className="font-display text-display-sm text-text">Como você quer estudar?</h2>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {STUDY_MODES.map((mode) => (
-            <button
-              key={mode.id}
-              aria-pressed={activeMode === mode.id}
-              onClick={() => setActiveMode(mode.id)}
-              className={cn(
-                'mode-card card-interactive p-6 text-left relative overflow-hidden group',
-                activeMode === mode.id
-                  ? 'border-accent-blue/50 bg-accent-blue/5 shadow-glow-blue'
-                  : 'hover:border-accent-blue/30'
-              )}
-            >
-              {mode.recommended && (
-              <Badge variant="primary" className="absolute right-2 top-2">Recomendado</Badge>
-              )}
-              <div className="w-12 h-12 rounded-radius-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform" style={iconTint(mode.color)}>
-                <mode.icon className="w-6 h-6" />
-              </div>
-              <h3 className="font-medium text-text mb-1">{mode.name}</h3>
-              <p className="text-ui-sm text-text-muted mb-4">{mode.desc}</p>
-              {activeMode === mode.id && (
-                <div className="absolute bottom-0 left-0 right-0 h-1 bg-accent-blue" />
-              )}
+      <section aria-labelledby="study-mode-heading" className="space-y-3">
+        <h2 id="study-mode-heading" className="font-display text-display-sm text-text">Escolha seu modo</h2>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {STUDY_MODES.map(mode => (
+            <button key={mode.id} type="button" aria-pressed={activeMode === mode.id} onClick={() => setActiveMode(mode.id)}
+              className={cn('mode-card card-interactive group relative overflow-hidden p-3 text-left sm:p-4',
+                activeMode === mode.id && 'border-accent-blue/50 bg-accent-blue/5 shadow-glow-blue')}>
+              <span className="mb-2 grid h-9 w-9 place-items-center rounded-radius-md" style={iconTint(mode.color)}>
+                <mode.icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <strong className="block text-sm font-semibold text-text">{mode.name}</strong>
+              <span className="mt-1 block text-xs text-text-muted sm:text-sm">{mode.desc}</span>
+              {activeMode === mode.id && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 bg-accent-blue" />}
             </button>
           ))}
         </div>
       </section>
 
-      {/* Subject Selection */}
-      <section className="study-card">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <Badge variant="default" className="mb-2">Matéria</Badge>
-            <h2 className="font-display text-display-sm text-text">{currentSubject?.name}</h2>
-            <p className="text-text-muted mt-1">{currentSubject?.topics} tópicos disponíveis</p>
+      <Card padding="none" className="space-y-4 p-4 sm:p-5">
+        <section aria-labelledby="study-subject-heading" className="space-y-3">
+          <h2 id="study-subject-heading" className="font-display text-display-sm text-text">Matéria</h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            {SUBJECTS.map(subject => {
+              const Icon = subject.icon ? SUBJECT_ICONS[subject.icon] : null
+              return (
+                <button key={subject.id} type="button" aria-pressed={activeSubject === subject.id}
+                  onClick={() => { setActiveSubject(subject.id); setSelectedTopics([]); setTopicSearch('') }}
+                  className={cn('subject-btn card-interactive relative flex min-h-11 min-w-0 items-center gap-2 overflow-hidden px-2 py-2 text-left text-xs sm:text-sm',
+                    activeSubject === subject.id && 'border-accent-blue/50 bg-accent-blue/5')}>
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-radius-md" style={iconTint(subject.color)}>
+                    {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
+                  </span>
+                  {subject.name}
+                  {activeSubject === subject.id && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 bg-accent-blue" />}
+                </button>
+              )
+            })}
           </div>
-        </div>
+        </section>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
-          {SUBJECTS.map((subject) => {
-            const SubjectIcon = subject.icon ? SUBJECT_ICONS[subject.icon] : null
-            return (
-              <button
-                key={subject.id}
-                aria-pressed={activeSubject === subject.id}
-                onClick={() => { setActiveSubject(subject.id); setSelectedTopics([]); setTopicSearch(''); }}
-                className={cn(
-                  'subject-btn card-interactive p-4 text-center relative overflow-hidden group',
-                  activeSubject === subject.id
-                    ? 'border-accent-blue bg-accent-blue/5 shadow-glow-blue'
-                    : 'hover:border-accent-blue/30'
-                )}
-              >
-                <div className="w-10 h-10 mx-auto mb-2 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(subject.color)}>
-                  {SubjectIcon && <SubjectIcon className="w-5 h-5" />}
-                </div>
-                <span className="text-ui-sm font-medium text-text">{subject.name}</span>
-                {activeSubject === subject.id && <div className="absolute bottom-0 left-0 right-0 h-1 bg-accent-blue" />}
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Topic Selection (when custom mode) */}
-        {(activeMode === 'custom' || activeMode === 'adaptive') && (
-          <Card variant="elevated" className="mb-6 study-card">
-            <div className="p-6 border-b border-border">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <Badge variant="default" className="mb-2">Tópicos de {currentSubject?.name}</Badge>
-                  <h3 className="font-display text-display-sm text-text">Selecione os tópicos</h3>
-                  <p className="text-text-muted mt-1">{subjectWeakTopics.length} tópicos fracos detectados • {subjectTopics.length} total</p>
-                </div>
-                <Button variant="ghost" size="sm" onClick={() => setSelectedTopics(selectedTopics.length === subjectTopics.length ? [] : subjectTopics)} className="group">
+        {(custom || activeMode === 'adaptive') && (
+          <details key={activeMode} open={custom} className="group rounded-radius-md border border-border bg-bg-soft">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium marker:content-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue">
+              {selectedTopics.length ? `Tópicos (${selectedTopics.length} selecionados)` : 'Escolher tópicos'}
+              <ChevronDown className="h-4 w-4 shrink-0 text-accent-blue group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="space-y-3 border-t border-border p-3">
+              <div className="flex flex-wrap gap-2">
+                <input type="search" aria-label="Buscar assunto" placeholder="Buscar assunto" value={topicSearch}
+                  onChange={event => setTopicSearch(event.target.value)}
+                  className="min-h-11 min-w-0 flex-1 rounded-radius-md border border-border-strong bg-bg-card px-3 text-sm text-text" />
+                <Button type="button" variant="secondary" size="sm" className="min-h-11"
+                  onClick={() => setSelectedTopics(selectedTopics.length === subjectTopics.length ? [] : subjectTopics)}>
                   {selectedTopics.length === subjectTopics.length ? 'Desmarcar todos' : 'Marcar todos'}
-                  <ChevronDown className="w-4 h-4 ml-1 transition-transform group-hover:rotate-180" />
                 </Button>
               </div>
-              <input type="search" aria-label="Buscar assunto" placeholder="Buscar assunto" value={topicSearch}
-                onChange={event => setTopicSearch(event.target.value)}
-                className="w-full rounded-lg border border-border bg-bg-soft px-3 py-2 text-text" />
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {visibleTopics.map((topic) => {
-                  const weak = subjectWeakTopics.find(w => w.topic === topic)
-                  const isWeak = !!weak
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {visibleTopics.map(topic => {
+                  const weak = subjectWeakTopics.some(item => item.topic === topic)
                   return (
-                    <label key={topic} className={cn(
-                      'card-interactive p-3 flex items-center gap-3 relative overflow-hidden group',
-                      selectedTopics.includes(topic)
-                        ? 'border-accent-blue bg-accent-blue/5'
-                        : isWeak
-                        ? 'border-amber-500/30 bg-amber-500/5'
-                        : ''
-                    )}>
-                      <input
-                        type="checkbox"
-                        checked={selectedTopics.includes(topic)}
-                        onChange={() => toggleTopic(topic)}
-                        className="w-4 h-4 rounded border-border text-accent-blue focus:ring-accent-blue"
-                      />
-                      <div className="flex-1 text-left min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-text truncate">{topic}</span>
-                          {isWeak && <Badge variant="warning" className="text-ui-xs group-hover:scale-105 transition-transform">θ {weak?.theta}</Badge>}
-                        </div>
-                        {isWeak && <p className="text-ui-xs text-amber-500 mt-0.5">⚠️ {weak?.accuracy}% acerto • {weak?.attempts} tentativas</p>}
-                      </div>
-                      {selectedTopics.includes(topic) && (
-                        <CheckCircle className="w-5 h-5 text-accent-blue group-hover:scale-110 transition-transform" />
-                      )}
+                    <label key={topic} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-radius-md border border-border bg-bg-card px-3 py-2 text-sm">
+                      <input type="checkbox" checked={selectedTopics.includes(topic)} onChange={() => toggleTopic(topic)} className="accent-accent-blue" />
+                      <span className="min-w-0 flex-1 break-words">{topic}</span>
+                      {weak && <Badge variant="warning">Reforçar</Badge>}
                     </label>
                   )
                 })}
               </div>
+              {!visibleTopics.length && <p className="text-sm text-text-muted">Nenhum tópico encontrado.</p>}
             </div>
-          </Card>
+          </details>
         )}
 
-        {/* Weak Topics Quick Access */}
-        {subjectWeakTopics.length > 0 && (
-          <Card variant="elevated" className="mb-6 study-card">
-            <div className="p-6 border-b border-border">
-              <Badge variant="warning" className="mb-2">⚠ Tópicos Críticos (θ &lt; 4.0)</Badge>
-              <h3 className="font-display text-display-sm text-text">Foque aqui para maior ganho</h3>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" className="min-h-11 w-full !text-white sm:w-auto"
+            leftIcon={<PlayCircle className="h-5 w-5" aria-hidden="true" />}
+            onClick={handleStartSession} disabled={custom && !selectedTopics.length}>
+            Iniciar Sessão de {questionCount} Questões
+          </Button>
+          {custom && selectedTopics.length === 0 && <p className="text-xs text-text-muted">Escolha pelo menos um tópico.</p>}
+        </div>
+
+        <details className="group rounded-radius-md border border-border bg-bg-soft">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-medium marker:content-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue">
+            <Settings className="h-4 w-4 text-accent-blue" aria-hidden="true" />
+            <span className="flex-1">Ajustar sessão</span>
+            <span className="text-xs text-text-muted">{questionCount} questões · {DIFFICULTY.find(item => item.id === difficulty)?.label}</span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-accent-blue group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="grid gap-3 border-t border-border p-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Número de questões</p>
+              <div className="flex items-center gap-3">
+                <Button type="button" variant="secondary" size="sm" aria-label="Diminuir" disabled={questionCount === 3}
+                  onClick={() => setQuestionCount(count => count - 1)}>−</Button>
+                <output className="min-w-8 text-center tabular-nums">{questionCount}</output>
+                <Button type="button" variant="secondary" size="sm" aria-label="Aumentar" disabled={questionCount === 30}
+                  onClick={() => setQuestionCount(count => count + 1)}>+</Button>
+              </div>
             </div>
-            <div className="p-6 space-y-3">
-              {subjectWeakTopics.slice(0, 3).map((weak, i) => (
-                <button
-                  key={weak.topic}
-                  onClick={() => { setSelectedTopics([weak.topic]); setActiveMode('weakness'); }}
-                  className="card-interactive p-4 flex items-center gap-4 group relative overflow-hidden"
-                  style={{ transitionDelay: `${i * 50}ms` }}
-                >
-                  <div className="absolute inset-0 bg-gradient-to-r from-amber-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                  <div className="relative w-10 h-10 rounded-radius-lg bg-amber-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                    <Target className="w-5 h-5 text-amber-500" />
-                  </div>
-                  <div className="relative flex-1 min-w-0">
-                    <h4 className="font-medium text-text truncate group-hover:text-accent-blue transition-colors">{weak.topic}</h4>
-                    <div className="flex items-center gap-3 mt-1">
-                      <Badge variant="warning" className="text-ui-xs">θ {weak.theta}</Badge>
-                      <span className="text-ui-xs text-text-muted">{weak.accuracy}% acerto • {weak.attempts} tentativas</span>
-                    </div>
-                  </div>
-                  <div className="relative flex items-center gap-2">
-                    <Progress value={100 - weak.accuracy} max={100} size="sm" className="flex-1 max-w-xs" variant="warning" />
-                    <ArrowRight className="w-5 h-5 text-text-muted group-hover:text-accent-blue transition-colors group-hover:translate-x-1" />
-                  </div>
-                </button>
+            <div role="group" aria-label="Dificuldade" className="flex flex-wrap items-end gap-2">
+              {DIFFICULTY.map(item => (
+                <Button key={item.id} type="button" size="sm" aria-pressed={difficulty === item.id}
+                  variant={difficulty === item.id ? 'primary' : 'secondary'} className={difficulty === item.id ? '!text-white' : undefined}
+                  onClick={() => setDifficulty(item.id)}>{item.label}</Button>
               ))}
             </div>
-          </Card>
-        )}
-      </section>
-
-      {/* Session Config */}
-      <section className="study-card">
-        <Card variant="elevated">
-          <div className="p-6 border-b border-border">
-            <Badge variant="primary" className="mb-2">Configurar Sessão</Badge>
-            <h2 className="font-display text-display-sm text-text">Ajuste os parâmetros</h2>
           </div>
-          <div className="p-6 space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div>
-                <label className="label">Número de Questões</label>
-                <div className="flex items-center gap-4">
-                  <Button variant="ghost" size="sm" onClick={() => setQuestionCount(Math.max(3, questionCount - 1))} aria-label="Diminuir" className="group">
-                    <svg className="w-5 h-5 group-hover:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" /></svg>
-                  </Button>
-                  <div className="w-20 text-center">
-                    <span className="font-display text-display-sm text-text">{questionCount}</span>
-                  </div>
-                  <Button variant="ghost" size="sm" onClick={() => setQuestionCount(Math.min(30, questionCount + 1))} aria-label="Aumentar" className="group">
-                    <svg className="w-5 h-5 group-hover:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-                  </Button>
-                </div>
-                <p className="text-ui-xs text-text-muted mt-1">Entre 3 e 30 questões</p>
-              </div>
+        </details>
+      </Card>
 
-              <div>
-                <label className="label">Dificuldade</label>
-                <div className="flex flex-wrap gap-2">
-                  {(['mixed', 'easy', 'medium', 'hard'] as const).map((d) => (
-                    <button
-                      key={d}
-                      onClick={() => setDifficulty(d)}
-                      className={cn(
-                        'px-4 py-2 rounded-radius-lg text-ui-sm font-medium transition-all',
-                        difficulty === d
-                          ? 'bg-accent-blue text-white'
-                          : 'bg-bg-soft text-text-muted hover:text-text hover:bg-bg-card'
-                      )}
-                    >
-                      {d.charAt(0).toUpperCase() + d.slice(1)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="label">Modo Atual</label>
-                <div className="flex items-center gap-3 p-3 bg-bg-soft rounded-radius-lg group">
-                  {(() => {
-                    const mode = STUDY_MODES.find(m => m.id === activeMode)
-                    return (
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(mode?.color)}>
-                          {mode?.icon && <mode.icon className="w-5 h-5" />}
-                        </div>
-                        <div>
-                          <h4 className="font-medium text-text">{mode?.name}</h4>
-                          <p className="text-ui-xs text-text-muted">{mode?.desc}</p>
-                        </div>
-                      </div>
-                    )
-                  })()}
-                </div>
-              </div>
-            </div>
-
-            {/* Summary */}
-            <Separator className="my-4" />
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-              <div className="p-3 bg-bg-soft rounded-radius-lg group">
-                <div className="font-display text-display-sm text-text group-hover:text-accent-blue transition-colors">{questionCount}</div>
-                <div className="text-ui-xs text-text-muted">Questões</div>
-              </div>
-              <div className="p-3 bg-bg-soft rounded-radius-lg group">
-                <div className="font-display text-display-sm text-text group-hover:text-accent-blue transition-colors">{activeMode === 'custom' ? selectedTopics.length : 'IA'}</div>
-                <div className="text-ui-xs text-text-muted">Tópicos</div>
-              </div>
-              <div className="p-3 bg-bg-soft rounded-radius-lg group">
-                <div className="font-display text-display-sm text-text capitalize group-hover:text-accent-blue transition-colors">{difficulty}</div>
-                <div className="text-ui-xs text-text-muted">Dificuldade</div>
-              </div>
-              <div className="p-3 bg-bg-soft rounded-radius-lg group">
-                <div className="font-display text-display-sm text-text group-hover:text-accent-blue transition-colors">~{Math.round(questionCount * 1.5)} min</div>
-                <div className="text-ui-xs text-text-muted">Tempo estimado</div>
-              </div>
-            </div>
-
-            {/* Start Button */}
-            <div className="pt-4 border-t border-border">
-              <Button
-                size="lg"
-                className="w-full group"
-                onClick={() => handleStartSession()}
-                disabled={activeMode === 'custom' && selectedTopics.length === 0}
-              >
-                <PlayCircle className="w-5 h-5 mr-2 group-hover:scale-110 transition-transform" />
-                Iniciar Sessão de {questionCount} Questões
-              </Button>
-              <p className="text-center text-ui-xs text-text-muted mt-3">
-                Modo: <strong>{STUDY_MODES.find(m => m.id === activeMode)?.name}</strong> •
-                {activeMode === 'custom' ? `${selectedTopics.length} tópicos selecionados` : 'IA seleciona automaticamente'}
-              </p>
-            </div>
+      {practiceFocus && (
+        <Card padding="none" className="flex flex-wrap items-center gap-3 p-4">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-radius-md bg-amber-100 text-amber-800">
+            <Target className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-sm font-semibold">Tópico para reforçar</h2>
+            <p className="break-words text-sm text-text-muted">{practiceFocus.topic}</p>
           </div>
+          <Button variant="secondary" size="sm" onClick={() => navigate('/quiz', { state: {
+            mode: 'weakness', subject: practiceFocus.subject, topics: [practiceFocus.topic],
+            count: questionCount, difficulty: 'mixed',
+          } })}>Praticar tópico</Button>
         </Card>
-      </section>
-
-      {/* Recommended Sessions */}
-      <section className="study-card">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <Badge variant="default" className="mb-2">Sessões Sugeridas</Badge>
-            <h2 className="font-display text-display-sm text-text">Baseado no seu perfil</h2>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card variant="elevated" className="card-interactive p-6 group relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-            <div className="relative flex items-start gap-4">
-              <div className="w-12 h-12 rounded-radius-lg bg-accent-blue/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Brain className="w-6 h-6 text-accent-blue" />
-              </div>
-              <div className="relative flex-1">
-                <h3 className="font-medium text-text mb-1 group-hover:text-accent-blue transition-colors">Sessão Adaptativa Pura</h3>
-                <p className="text-ui-sm text-text-muted">IA escolhe tudo: tópico, dificuldade, ordem. Ideal para progresso contínuo.</p>
-              </div>
-            </div>
-            <Button variant="ghost" className="mt-4 w-full group" onClick={() => handleStartSession('adaptive')}>
-              <Zap className="w-4 h-4 mr-2 group-hover:scale-110 transition-transform" /> Iniciar Agora
-            </Button>
-          </Card>
-
-          <Card variant="elevated" className="card-interactive p-6 group relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-amber-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-            <div className="relative flex items-start gap-4">
-              <div className="w-12 h-12 rounded-radius-lg bg-amber-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Target className="w-6 h-6 text-amber-500" />
-              </div>
-              <div className="relative flex-1">
-                <h3 className="font-medium text-text mb-1 group-hover:text-accent-blue transition-colors">Correção de Falhas</h3>
-                <p className="text-ui-sm text-text-muted">{practiceFocus ? practiceFocus.topic : 'Disponível após praticar um tópico.'}</p>
-              </div>
-            </div>
-            <Button variant="ghost" disabled={!practiceFocus} className="mt-4 w-full group" onClick={() => {
-              if (practiceFocus) navigate('/quiz', { state: {
-                mode: 'weakness', subject: practiceFocus.subject, topics: [practiceFocus.topic],
-                count: questionCount, difficulty: 'mixed',
-              } })
-            }}>
-              <Target className="w-4 h-4 mr-2 group-hover:scale-110 transition-transform" /> Corrigir Agora
-            </Button>
-          </Card>
-
-          <Card variant="elevated" className="card-interactive p-6 group relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-purple-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-            <div className="relative flex items-start gap-4">
-              <div className="w-12 h-12 rounded-radius-lg bg-purple-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                <Trophy className="w-6 h-6 text-purple-400" />
-              </div>
-              <div className="relative flex-1">
-                <h3 className="font-medium text-text mb-1 group-hover:text-accent-blue transition-colors">Simulado Rápido</h3>
-                <p className="text-ui-sm text-text-muted">20 questões cronometradas no estilo ENEM/SAT. Teste seu ritmo.</p>
-              </div>
-            </div>
-            <Button variant="ghost" className="mt-4 w-full group" onClick={() => navigate('/simulados')}>
-              <Trophy className="w-4 h-4 mr-2 group-hover:scale-110 transition-transform" /> Ver Simulados
-            </Button>
-          </Card>
-        </div>
-      </section>
+      )}
     </div>
   )
 }

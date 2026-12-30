@@ -730,6 +730,17 @@ def format_study_session(row):
     }
 
 
+ENEM_FORMAT_AREAS = {
+    "day1": ("LC", "CH"), "day2": ("CN", "MT"),
+    "LC": ("LC",), "CH": ("CH",), "CN": ("CN",), "MT": ("MT",),
+    "full": ("LC", "CH", "CN", "MT"),
+}
+ENEM_FORMAT_LABELS = {
+    "day1": "Dia 1", "day2": "Dia 2", "LC": "Linguagens", "CH": "Ciências Humanas",
+    "CN": "Ciências da Natureza", "MT": "Matemática", "full": "Prova completa",
+}
+
+
 def summarize_study_session(row):
     session = format_study_session(row)
     answers = session.pop("answers")
@@ -741,6 +752,9 @@ def summarize_study_session(row):
     )
     if session_type in ("ENEM", "SAT"):
         subject, topic = session_type.lower(), f"Simulado {session_type}"
+        format_label = ENEM_FORMAT_LABELS.get(session.get("enemFormat"))
+        if format_label:
+            topic = f"{topic} · {format_label}"
     else:
         subject = first["subject"]
         topic = first["topic"] if single_topic else (
@@ -903,6 +917,7 @@ def save_study_session():
     session_type = body.get("type")
     scale = body.get("scaleScore")
     sections = body.get("sectionScores")
+    enem_format = body.get("enemFormat")
     if (
         session_type not in ("ESTUDO", "REVISÃO", "ENEM", "SAT")
         or type(seconds) is not int or not 0 <= seconds <= 86_400
@@ -914,6 +929,16 @@ def save_study_session():
                or type(score) is not int or not 0 <= score <= 1000 for key, score in sections.items())
     ):
         return jresp({"error": "Respostas ou resultado da sessão inválidos."}, 400)
+
+    if enem_format is not None:
+        if session_type != "ENEM" or not isinstance(enem_format, str) or enem_format not in ENEM_FORMAT_AREAS:
+            return jresp({"error": "Formato de simulado inválido."}, 400)
+        areas = ENEM_FORMAT_AREAS[enem_format]
+        if not set(sections).issubset(areas) or any(
+            answer["questionId"].partition("-")[2].partition("-")[0] not in areas
+            for answer in answers
+        ):
+            return jresp({"error": "As questões não pertencem ao formato selecionado."}, 400)
 
     connection = db()
     with connection, connection.cursor() as cursor:
@@ -934,6 +959,8 @@ def save_study_session():
                 "type": session_type, "seconds": seconds, "scaleScore": scale, "sectionScores": sections,
                 "answers": checked_answers, "verified": verified,
             }
+            if enem_format is not None:
+                result["enemFormat"] = enem_format
             cursor.execute(
                 "INSERT INTO study_sessions (user_id, session_id, result) VALUES (%s, %s, %s) "
                 "ON CONFLICT (user_id, session_id) DO NOTHING RETURNING session_id, completed_at, result",

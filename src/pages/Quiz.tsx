@@ -5,6 +5,7 @@ import { gsap } from 'gsap'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { makeStudySessionId, type QuestionRef, type StudySessionInput } from '../lib/study-progress'
+import { ENEM_FORMATS, type EnemFormat } from '../lib/enem-format'
 import { clearExamDraft, readExamDraft, writeExamDraft } from '../lib/exam-draft'
 import { getEnemMock, getSatMockModule, SAT_MODULE_ORDER } from '../lib/mock-exams'
 import { Button } from '../components/ui/Button'
@@ -43,6 +44,7 @@ interface QuizState {
   questionRefs?: QuestionRef[]
   simuladoIndex?: number  // Índice do simulado (0-9 para SAT/ENEM)
   resumeExam?: boolean
+  enemFormat?: EnemFormat
 }
 
 interface QuizQuestion extends Question {
@@ -64,6 +66,8 @@ export function Quiz() {
   const isSimulado = quizState?.mode === 'enem' || quizState?.mode === 'sat'
   const subject = quizState?.subject
   const examMode = quizState?.mode === 'enem' || quizState?.mode === 'sat' ? quizState.mode : null
+  const enemFormat = quizState?.enemFormat ?? 'full'
+  const canWriteEssay = examMode === 'enem' && ENEM_FORMATS[enemFormat].essay
   const owner = !isDemo ? user?.id : undefined
   const examSessionId = useRef<string | null>(null)
 
@@ -191,7 +195,7 @@ export function Quiz() {
     setSimuladoIndex(simuladoIdx)
 
     if (owner && examMode) {
-      const draft = readExamDraft(owner, examMode)
+      const draft = readExamDraft(owner, examMode, enemFormat)
       if (draft && draft.edition === simuladoIdx && (quizState.resumeExam || draft.entry === location.key)) {
         const restore = (items: QuizQuestion[]) => items.map(question => {
           const saved = draft.answers[question.id]
@@ -205,7 +209,7 @@ export function Quiz() {
         })
         const current = examMode === 'sat'
           ? getSatModule(draft.module, simuladoIdx)
-          : [...new Map(getEnemMock(simuladoIdx).map(question => [question.id, question])).values()]
+          : [...new Map(getEnemMock(simuladoIdx, enemFormat).map(question => [question.id, question])).values()]
             .slice(0, count)
             .map((question, orderIndex): QuizQuestion => ({
               ...question, bank: 'enem', orderIndex, userAnswer: null, flagged: false,
@@ -235,7 +239,7 @@ export function Quiz() {
 
     if (isSimulado) {
       if (subject === 'enem') {
-        pool = getEnemMock(simuladoIdx)
+        pool = getEnemMock(simuladoIdx, enemFormat)
       } else if (subject === 'sat') {
         setQuestions(getSatModule(0, simuladoIdx))
         setTimeLeft(SAT_MODULE_TIMES.RW1)
@@ -325,14 +329,14 @@ export function Quiz() {
     setShowEssay(false)
     setEssayText('')
 
-    setTimeLeft(isSimulado && subject === 'enem' ? 5 * 60 * 60 : 0)
-  }, [quizState, navigate, bankStatus, owner, examMode, location.key])
+    setTimeLeft(isSimulado && subject === 'enem' ? ENEM_FORMATS[enemFormat].minutes * 60 : 0)
+  }, [quizState, navigate, bankStatus, owner, examMode, enemFormat, location.key])
 
   useLayoutEffect(() => {
     const sessionId = examSessionId.current
     if (!owner || !examMode || !questions.length || !sessionId) return
     if (quizCompleted && saveStatus === 'saved') {
-      clearExamDraft(owner, examMode, sessionId)
+      clearExamDraft(owner, examMode, sessionId, enemFormat)
       return
     }
     writeExamDraft(owner, examMode, {
@@ -342,8 +346,8 @@ export function Quiz() {
       finished: quizCompleted,
       answers: Object.fromEntries(resultQuestions.filter(q => q.userAnswer !== null || q.flagged)
         .map(q => [q.id, { answer: q.userAnswer, flagged: q.flagged }])),
-    })
-  }, [owner, examMode, questions.length, quizCompleted, saveStatus, simuladoIndex, location.key,
+    }, enemFormat)
+  }, [owner, examMode, enemFormat, questions.length, quizCompleted, saveStatus, simuladoIndex, location.key,
     currentQuestionIndex, currentModule, completedModules, showBreak, breakTimeLeft, timeLeft,
     sessionTime, resultQuestions])
 
@@ -576,6 +580,7 @@ export function Quiz() {
     pendingResult.current ??= {
       id: examSessionId.current ?? makeStudySessionId(),
       type: sessionResult.type === 'enem' ? 'ENEM' : sessionResult.type === 'sat' ? 'SAT' : quizState?.questionRefs ? 'REVISÃO' : 'ESTUDO',
+      ...(examMode === 'enem' && { enemFormat }),
       seconds: Math.min(sessionTime, 86_400),
       answers: resultQuestions.flatMap(q => q.userAnswer === null ? [] : [{
         questionId: q.id,
@@ -708,7 +713,7 @@ export function Quiz() {
             <div className="mb-8 p-6 bg-bg-soft rounded-radius-lg border border-border">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-ui-xs text-text-muted font-medium">
-                  Nota na escala ({sessionResult.type === 'enem' ? 'ENEM' : 'SAT'} · TRI)
+                  {sessionResult.type === 'enem' ? (enemFormat === 'full' ? 'TRI estimada' : 'TRI estimada do recorte') : 'Pontuação SAT estimada'}
                 </span>
                 <span className="font-display text-display-lg text-text">
                   {sessionResult.scaleScore}
@@ -729,7 +734,7 @@ export function Quiz() {
           )}
           {saveStatus === 'saving' && <p role="status" className="mb-4 text-text-muted">Salvando sessão…</p>}
           {saveStatus === 'error' && <p role="alert" className="mb-4 text-red-500">{saveError}</p>}
-          {sessionResult?.type === 'enem' && !redacaoResultado && (
+          {canWriteEssay && !redacaoResultado && (
             <div className="mb-8">
               <Badge variant="default" className="mb-3">Redação ENEM</Badge>
               <p className="text-text-muted mb-4">Que tal escrever sua redação agora? Você pode pular e ver o desempenho diretamente.</p>
@@ -743,7 +748,7 @@ export function Quiz() {
               </div>
             </div>
           )}
-          {(sessionResult?.type !== 'enem' || redacaoResultado) && (
+          {(!canWriteEssay || redacaoResultado) && (
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               {!isSimulado && (
                 <Button variant="secondary" onClick={handleRestart} disabled={saveStatus !== 'saved'} className="w-full sm:w-auto">
@@ -934,7 +939,7 @@ export function Quiz() {
           <Badge variant="primary" className="mb-2">
             {isSimulado ? 'Simulado' : 'Estudo'} {quizState?.mode?.toUpperCase() ?? ''}
             {isSimulado && simuladoIndex !== undefined && (
-              <span className="ml-2 text-ui-xs text-text-muted">Simulado {simuladoIndex + 1}</span>
+              <span className="ml-2 text-ui-xs text-text-muted">Simulado {simuladoIndex + 1}{examMode === 'enem' && ` · ${ENEM_FORMATS[enemFormat].label}`}</span>
             )}
           </Badge>
           <h1 className="font-display text-display-lg text-text mb-1">
@@ -1080,7 +1085,7 @@ export function Quiz() {
               </Button>
             </div>
 
-            {isSimulado && subject === 'enem' && (
+            {canWriteEssay && (
               <Button
                 variant="outline"
                 onClick={() => setShowEssay(true)}

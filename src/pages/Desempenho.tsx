@@ -1,55 +1,40 @@
-"use client";
-
-import { useState, useEffect, useRef } from 'react'
-import { gsap } from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { useState, useEffect, useId } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth, type EssayRecord } from '../hooks/useAuth'
-import { SUBJECTS, MOCK_USER } from '../lib/utils'
-import { getUserData, getSubjectIcon, getSubjectColor, getSubjectName } from '../lib/user-data'
+import { SUBJECTS } from '../lib/utils'
+import { getUserData, getSubjectIcon, getSubjectName } from '../lib/user-data'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Badge } from '../components/ui/Badge'
 import { Progress } from '../components/ui/Progress'
 import { Tabs, TabPanel } from '../components/ui/Tabs'
-import { CircularProgress } from '../components/ui/Progress'
-import { Skeleton } from '../components/ui/Skeleton'
-import { Separator } from '../components/ui/Separator'
 import { cn, iconTint } from '../lib/utils'
-import {
-  BarChart3,
-  TrendingUp,
-  Target,
-  Brain,
-  Clock,
-  CheckCircle,
-  AlertCircle,
-  Zap,
-  ArrowRight,
-  Filter,
-  ChevronDown,
-  Download,
-  Eye,
-  Settings,
-  Calendar,
-  Award,
-  Trophy,
-  FileText,
-} from 'lucide-react'
+import { AlertCircle, ArrowRight, BarChart3, Clock, Target, Timer } from 'lucide-react'
 import type { CompetenciaId } from '../lib/redacao-correcao'
-import { corCompetencia, percentualTotal } from '../lib/redacao-correcao'
-
-gsap.registerPlugin(ScrollTrigger)
+import { corCompetencia } from '../lib/redacao-correcao'
 
 const PERIODS = ['7d', '30d', '90d', '1a', 'Tudo'] as const
 
-export function Desempenho() {
-  gsap.registerPlugin(ScrollTrigger)
+const NUMBER = new Intl.NumberFormat('pt-BR')
+const TABS = [
+  { value: 'overview', label: 'Visão geral', icon: BarChart3 },
+  { value: 'topics', label: 'Por tópico', icon: Target },
+  { value: 'evolution', label: 'Histórico', icon: Clock },
+  { value: 'weakness', label: 'Pontos fracos', icon: AlertCircle },
+]
 
+function formatDuration(totalMinutes: number) {
+  const minutes = Math.round(totalMinutes)
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return hours ? `${NUMBER.format(hours)} h${rest ? ` ${rest} min` : ''}` : `${rest} min`
+}
+
+export function Desempenho() {
   const { user, loadEssays } = useAuth()
   const [period, setPeriod] = useState<typeof PERIODS[number]>('Tudo')
   const [activeTab, setActiveTab] = useState('overview')
-  const containerRef = useRef<HTMLDivElement>(null)
-  const [mounted, setMounted] = useState(false)
+  const subjectsTitle = useId()
   const [essayHistory, setEssayHistory] = useState<{ accountId: string; essays: EssayRecord[] } | null>(null)
   const [selectedEssayId, setSelectedEssayId] = useState('')
   const [essayError, setEssayError] = useState('')
@@ -70,28 +55,7 @@ export function Desempenho() {
     return () => { active = false }
   }, [accountId, loadEssays, essayRetry])
 
-  // Get real user data
-  const userData = getUserData(user)
-  const { stats, topics: topicPerformance, activity, lastSimulado } = userData
-
-  useEffect(() => {
-    setMounted(true)
-    const ctx = gsap.context(() => {
-      gsap.fromTo('.perf-card', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.05, ease: 'power3.out' })
-      gsap.fromTo('.stat-ring', { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.5, stagger: 0.08, ease: 'back.out(1.5)' })
-    }, containerRef.current ?? undefined)
-
-    return () => ctx.revert()
-  }, [])
-
-  const globalStats = {
-    totalQuestions: stats.totalQuestions,
-    totalCorrect: stats.totalCorrect,
-    totalTime: stats.totalTime,
-    avgAccuracy: stats.avgAccuracy,
-    streak: stats.currentStreak,
-    level: stats.level,
-  }
+  const { stats, topics: topicPerformance, activity, lastSimulado } = getUserData(user)
 
   const historyStart = new Date()
   if (period === '1a') historyStart.setFullYear(historyStart.getFullYear() - 1)
@@ -100,578 +64,341 @@ export function Desempenho() {
   const weakTopics = topicPerformance.filter(t => t.state === 'weak')
   const strongTopics = topicPerformance.filter(t => t.state === 'strong')
 
-  if (!mounted) {
-    return (
-      <div ref={containerRef} className="space-y-6">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-          <div className="space-y-4">
-            <div className="h-6 w-32 bg-bg-soft rounded animate-pulse" />
-            <div className="h-10 w-80 bg-bg-soft rounded animate-pulse" />
-          </div>
-          <div className="h-12 w-48 bg-bg-soft rounded animate-pulse" />
-        </div>
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-          {[...Array(5)].map((_, i) => (
-            <Card key={i} variant="elevated" className="stat-ring animate-pulse" padding="lg" />
-          ))}
-        </section>
-      </div>
-    )
-  }
+  const subjects = SUBJECTS.flatMap(subject => {
+    const topics = topicPerformance.filter(topic => topic.subject === subject.id)
+    if (!topics.length) return []
+    const attempts = topics.reduce((sum, topic) => sum + topic.attempts, 0)
+    const correct = topics.reduce((sum, topic) => sum + topic.correct, 0)
+    return [{ ...subject, topics: topics.length, attempts, accuracy: attempts ? Math.round(correct / attempts * 100) : 0 }]
+  })
+  const summary = [
+    { label: 'Tempo de estudo', value: formatDuration(stats.totalTime) },
+    { label: 'Média por questão', value: stats.totalQuestions ? `${NUMBER.format(Math.round(stats.totalTime * 60 / stats.totalQuestions))} s` : '—' },
+    { label: 'Tópicos com domínio', value: `${strongTopics.length} de ${topicPerformance.length}` },
+  ]
 
   return (
-    <div ref={containerRef} className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-        <div>
-          <Badge variant="primary" className="mb-3">Análise de Desempenho</Badge>
-          <h1 className="font-display text-display-lg text-text">Sua <span className="text-gradient">radiografia completa</span></h1>
-          <p className="text-text-muted mt-2 max-w-xl">
-            Entenda seus padrões, identifique gargalos e trace o caminho mais eficiente para a aprovação.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Button variant="ghost" size="sm" className="group"><Eye className="w-4 h-4 group-hover:scale-110 transition-transform" /> Detalhado</Button>
-          <Button variant="ghost" size="sm" className="group"><Download className="w-4 h-4 group-hover:scale-110 transition-transform" /> Exportar PDF</Button>
-          <Button variant="ghost" size="sm" className="group"><Settings className="w-4 h-4 group-hover:rotate-90 transition-transform" /> Configurar</Button>
-        </div>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-5">
+      <header className="space-y-3">
+        <Badge variant="outline">Métricas de estudo</Badge>
+        <h1 className="font-display text-4xl font-bold tracking-tight text-text sm:text-display-lg">Seu <span className="text-gradient">desempenho</span></h1>
+        <p className="max-w-xl text-text-muted">Acompanhe seus acertos e descubra o que revisar.</p>
+      </header>
 
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-        <Card variant="elevated" className="p-6 text-center stat-ring perf-card group relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <div className="relative">
-            <CircularProgress
-              value={globalStats.avgAccuracy}
-              size={100}
-              strokeWidth={8}
-              variant="gradient"
-              showValue
-            />
-            <h3 className="font-medium text-text mt-3 mb-1">Acerto Global</h3>
-            <p className="text-ui-sm text-text-muted">{globalStats.totalQuestions} questões</p>
-          </div>
-        </Card>
-        <Card variant="elevated" className="p-6 text-center stat-ring perf-card group relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-purple-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <div className="relative">
-            <CircularProgress
-              value={Math.min(globalStats.totalQuestions / 5000 * 100, 100)}
-              size={100}
-              strokeWidth={8}
-              variant="primary"
-              showValue
-            />
-            <h3 className="font-medium text-text mt-3 mb-1">Volume</h3>
-            <p className="text-ui-sm text-text-muted">{globalStats.totalQuestions} questões</p>
-          </div>
-        </Card>
-        <Card variant="elevated" className="p-6 text-center stat-ring perf-card group relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-amber-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <div className="relative">
-            <CircularProgress
-              value={Math.min(globalStats.streak / 100 * 100, 100)}
-              size={100}
-              strokeWidth={8}
-              variant="warning"
-              showValue
-            />
-            <h3 className="font-medium text-text mt-3 mb-1">Consistência</h3>
-            <p className="text-ui-sm text-text-muted">{globalStats.streak} dias streak</p>
-          </div>
-        </Card>
-        <Card variant="elevated" className="p-6 text-center stat-ring perf-card group relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <div className="relative">
-            <CircularProgress
-              value={globalStats.level / 50 * 100}
-              size={100}
-              strokeWidth={8}
-              variant="primary"
-              showValue
-            />
-            <h3 className="font-medium text-text mt-3 mb-1">Nível</h3>
-            <p className="text-ui-sm text-text-muted">Nível {globalStats.level}</p>
-          </div>
-        </Card>
-        <Card variant="elevated" className="p-6 text-center stat-ring perf-card group relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-          <div className="relative">
-            <CircularProgress
-              value={topicPerformance.length ? strongTopics.length / topicPerformance.length * 100 : 0}
-              size={100}
-              strokeWidth={8}
-              variant="success"
-              showValue
-            />
-            <h3 className="font-medium text-text mt-3 mb-1">Domínio</h3>
-            <p className="text-ui-sm text-text-muted">{strongTopics.length}/{topicPerformance.length} tópicos</p>
-          </div>
-        </Card>
-      </section>
+      <Tabs tabs={TABS} value={activeTab} onChange={setActiveTab} variant="underline"
+        className="[&_[role=tablist]]:grid [&_[role=tablist]]:grid-cols-2 sm:[&_[role=tablist]]:flex [&_[role=tab]]:min-h-11 [&_[role=tab]]:justify-start [&_[role=tab]]:px-3 [&_[aria-selected=true]]:bg-[var(--accent-blue-light)] [&_[aria-selected=true]]:!text-accent-blue" />
 
-      {/* Tabs */}
-      <Tabs tabs={[
-        { value: 'overview', label: 'Visão Geral', icon: BarChart3 },
-        { value: 'topics', label: 'Por Tópico', icon: Target },
-        { value: 'evolution', label: 'Histórico', icon: Clock },
-        { value: 'weakness', label: 'Pontos Fracos', icon: AlertCircle },
-      ]} value={activeTab} onChange={setActiveTab} variant="pills" fullWidth />
-
-      <div className="mt-6">
-        <TabPanel value="overview" activeValue={activeTab}>
-          {/* Último Simulado — nota na escala oficial derivada do θ (TRI) */}
-          {lastSimulado && (
-            <Card variant="elevated" className="lg:col-span-3 perf-card group relative overflow-hidden" padding="lg">
-              <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="relative">
-                <div className="flex items-center justify-between mb-6">
-                  <div>
-                    <Badge variant="default" className="mb-2">
-                      {lastSimulado.type} · {new Date(lastSimulado.date).toLocaleDateString('pt-BR')}
-                    </Badge>
-                    <h3 className="font-display text-display-sm text-text mb-1">Nota na escala (TRI)</h3>
-                    <p className="text-text-muted text-ui-sm">
-                      Derivada da proficiência θ por Item Response Theory
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-display text-display-lg text-text">
-                      {lastSimulado.scaleScore !== null ? lastSimulado.scaleScore : '—'}
-                    </div>
-                    <div className="text-ui-xs text-text-muted">
-                      {lastSimulado.type === 'ENEM' ? '0–1000' : '200–800 por seção'}
-                    </div>
-                  </div>
-                </div>
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between p-3 bg-bg-soft rounded-radius-lg">
-                    <span className="text-ui-sm text-text-muted">Acertos</span>
-                    <span className="font-medium text-text">{lastSimulado.correct} / {lastSimulado.questions}</span>
-                  </div>
-                  {Object.entries(lastSimulado.sectionScores).length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-ui-xs text-text-muted">Por seção</p>
-                      {Object.entries(lastSimulado.sectionScores).map(([secao, valor]) => (
-                        <div key={secao} className="flex items-center justify-between text-ui-sm">
-                          <span className="text-text-muted">{({ RW: 'Leitura e Escrita', MA: 'Matemática', LC: 'Linguagens', CH: 'Humanas', CN: 'Natureza', MT: 'Matemática' } as Record<string, string>)[secao] ?? secao}</span>
-                          <span className="font-medium text-text">{valor}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <Progress
-                    value={
-                      lastSimulado.scaleScore !== null
-                        ? lastSimulado.type === 'ENEM'
-                          ? lastSimulado.scaleScore / 10
-                          : (lastSimulado.scaleScore / (800 * Math.max(1, Object.keys(lastSimulado.sectionScores).length))) * 100
-                        : 0
-                    }
-                    max={100}
-                    size="md"
-                    variant="primary"
-                    className="mt-4"
-                  />
-                </div>
-              </div>
-            </Card>
-          )}
-          {/* Relatório de Redação ENEM */}
-          {essayError && (
-            <div className="flex flex-wrap items-center gap-3">
-              <p role="alert" className="text-red-500">{essayError}</p>
-              <Button size="sm" variant="secondary" onClick={() => setEssayRetry(retry => retry + 1)}>Tentar novamente</Button>
+      <TabPanel id="overview-panel" aria-labelledby="overview-trigger" value="overview" activeValue={activeTab} className="space-y-4 motion-reduce:animate-none">
+        <section aria-label="Resumo geral" className="grid grid-cols-2 gap-3 rounded-radius-xl relative overflow-hidden border border-accent-blue/30 bg-gradient-to-br from-accent-blue/10 via-bg-card to-bg-card shadow-glow-blue p-4 sm:grid-cols-3 sm:gap-4 sm:p-5">
+          {[
+            { label: 'Taxa de acertos', icon: Target, tone: 'bg-accent-blue/10 text-accent-blue', value: stats.totalQuestions ? `${stats.avgAccuracy}%` : '—' },
+            { label: 'Questões respondidas', icon: BarChart3, tone: 'bg-indigo-100 text-indigo-800', value: NUMBER.format(stats.totalQuestions) },
+            { label: 'Sequência atual', icon: Clock, tone: 'bg-amber-100 text-amber-800', value: `${NUMBER.format(stats.currentStreak)} ${stats.currentStreak === 1 ? 'dia' : 'dias'}` },
+          ].map(metric => (
+            <div key={metric.label} className="min-w-0 space-y-1">
+              <span className={cn('mb-2 grid h-9 w-9 place-items-center rounded-radius-md', metric.tone)}>
+                <metric.icon className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <p className="text-xs font-medium text-text-muted sm:text-sm">{metric.label}</p>
+              <p className="font-display text-2xl font-semibold tabular-nums text-text sm:text-3xl">{metric.value}</p>
             </div>
-          )}
-          {ultimaRedacao && (
-            <Card variant="elevated" className="lg:col-span-3 perf-card group relative overflow-hidden" padding="lg">
-              <div className="absolute inset-0 bg-gradient-to-br from-amber-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="relative">
-                {essays.length > 1 && (
-                  <label className="flex flex-col gap-2 mb-5 text-ui-sm text-text-muted">
-                    Histórico recente de redações
-                    <select
-                      value={selectedEssay?.id}
-                      onChange={event => setSelectedEssayId(event.target.value)}
-                      className="w-full max-w-lg p-2 bg-bg-soft border border-border rounded-radius-md text-text"
-                    >
-                      {essays.map(essay => (
-                        <option key={essay.id} value={essay.id}>{new Date(essay.date).toLocaleString('pt-BR')} · {essay.result.tema}</option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                <div className="flex items-center justify-between mb-6">
-                  <div>
-                    <Badge variant="default" className="mb-2">
-                      {ultimaRedacao.anulado ? 'Anulada' : 'Corrigida'}
-                    </Badge>
-                    <h3 className="font-display text-display-sm text-text mb-1">
-                      Redação ENEM — {ultimaRedacao.tema}
-                    </h3>
-                    <p className="text-text-muted text-ui-sm">
-                      {ultimaRedacao.palavras} palavras • {ultimaRedacao.linhas} linhas
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <div className={cn(
-                      'font-display text-display-lg tabular-nums',
-                      ultimaRedacao.anulado
-                        ? 'text-red-500'
-                        : ultimaRedacao.total >= 800
-                          ? 'text-emerald-600'
-                          : ultimaRedacao.total >= 600
-                            ? 'text-green-600'
-                            : ultimaRedacao.total >= 400
-                              ? 'text-amber-600'
-                              : 'text-red-600',
-                    )}>
-                      {ultimaRedacao.anulado ? 0 : ultimaRedacao.total}
-                    </div>
-                    <div className="text-ui-xs text-text-muted">de 1000</div>
-                  </div>
-                </div>
+          ))}
+        </section>
 
-                {ultimaRedacao.anulado && ultimaRedacao.motivoAnulacao && (
-                  <div className="mb-6 p-4 rounded-radius-lg bg-red-50 border border-red-100 text-red-800 text-ui-sm">
-                    <AlertCircle className="w-4 h-4 mr-2 inline" />
-                    <strong>Redação anulada:</strong> {ultimaRedacao.motivoAnulacao}
-                    {ultimaRedacao.fugaTema && ' (fuga total ao tema)'}
-                  </div>
-                )}
-
-                {/* Breakdown por competência */}
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-                  {[
-                    { id: 'c1', label: 'C1', nome: 'Norma culta' },
-                    { id: 'c2', label: 'C2', nome: 'Compreensão' },
-                    { id: 'c3', label: 'C3', nome: 'Organização' },
-                    { id: 'c4', label: 'C4', nome: 'Conectivos' },
-                    { id: 'c5', label: 'C5', nome: 'Intervenção' },
-                  ].map((comp) => {
-                    const nota = ultimaRedacao!.competencias[comp.id as CompetenciaId]
-                    return (
-                      <div
-                        key={comp.id}
-                        className={cn(
-                          'p-4 rounded-radius-lg border border-border bg-bg-soft/50 group relative overflow-hidden',
-                          'border-l-4',
-                          nota === 0 ? 'border-red-400 bg-red-50/50' : 'border-accent-blue/30',
-                        )}
-                      >
-                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                        <div className="relative z-10 flex items-center justify-between mb-2">
-                          <span className="font-medium text-text-muted">{comp.label}</span>
-                          <span className={cn('font-display font-medium', corCompetencia(nota))}>
-                            {nota}
-                          </span>
-                        </div>
-                        <div className="text-ui-xs text-text-muted">{comp.nome}</div>
-                        <Progress
-                          value={nota}
-                          max={200}
-                          size="sm"
-                          variant={nota === 0 ? 'danger' : nota >= 150 ? 'success' : nota >= 100 ? 'warning' : 'danger'}
-                          className="relative mt-2 h-1.5"
-                        />
-                        <p className="text-ui-xs text-text-muted mt-1 line-clamp-2">
-                          {ultimaRedacao.feedback[comp.id as CompetenciaId]}
-                        </p>
-                      </div>
-                    )
-                  })}
-                </div>
-
-                {/* Feedback qualitativo detalhado */}
-                <div className="space-y-3">
-                  <h4 className="font-medium text-text mb-3">Feedback por competência</h4>
-                  {[
-                    { id: 'c1', nome: 'C1 — Norma culta da língua escrita' },
-                    { id: 'c2', nome: 'C2 — Compreensão da proposta' },
-                    { id: 'c3', nome: 'C3 — Organização e coerência' },
-                    { id: 'c4', nome: 'C4 — Conectivos e linguagem' },
-                    { id: 'c5', nome: 'C5 — Proposta de intervenção' },
-                  ].map((comp) => {
-                    const nota = ultimaRedacao!.competencias[comp.id as CompetenciaId]
-                    return (
-                      <div key={comp.id} className="p-3 rounded-radius-lg border border-border/50 bg-bg-soft/30">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="font-medium text-text">{comp.nome}</span>
-                          <span className={cn('font-mono text-ui-xs font-bold', corCompetencia(nota))}>
-                            {nota}/200
-                          </span>
-                        </div>
-                        <p className="text-ui-sm text-text-muted">{ultimaRedacao.feedback[comp.id as CompetenciaId]}</p>
-                      </div>
-                    )
-                  })}
-                </div>
-
-                {!ultimaRedacao.anulado && (
-                  <div className="mt-6 p-4 rounded-radius-lg bg-blue-50 border border-blue-100 text-blue-800 text-ui-sm">
-                    <FileText className="w-4 h-4 mr-2 inline" />
-                    <strong>Nota total:</strong> {ultimaRedacao.total} / 1000
-                    ({percentualTotal(ultimaRedacao.total)}% do máximo)
-                  </div>
-                )}
-              </div>
-            </Card>
-          )}
-
-          <div className="grid lg:grid-cols-3 gap-6">
-            {/* Accuracy by Subject */}
-            <Card variant="elevated" className="lg:col-span-2 perf-card" padding="lg">
-              <h3 className="font-display text-display-sm text-text mb-2">Acertos por Matéria</h3>
-              <p className="text-text-muted mb-6">Performance detalhada por área de conhecimento</p>
-              <div className="space-y-5">
-                {SUBJECTS.map(subject => {
-                  const SubjectIcon = getSubjectIcon(subject.id)
-                  const topics = topicPerformance.filter(t => t.subject === subject.id)
-                  if (!topics.length) return null
-                  const avgTheta = topics.reduce((s, t) => s + t.theta, 0) / topics.length
-                  const avgAcc = Math.round(topics.reduce((s, t) => s + t.accuracy, 0) / topics.length)
-                  const totalQ = topics.reduce((s, t) => s + t.attempts, 0)
-                  const totalC = topics.reduce((s, t) => s + t.correct, 0)
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <Card padding="none" className="p-4 sm:p-5">
+            <h2 id={subjectsTitle} className="font-display text-display-sm text-text">Acertos por matéria</h2>
+            {subjects.length ? (
+              <ul aria-labelledby={subjectsTitle} className="mt-3 divide-y divide-border">
+                {subjects.map(subject => {
+                  const Icon = getSubjectIcon(subject.id)
                   return (
-                    <div key={subject.id} className="group relative overflow-hidden">
-                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                      <div className="relative flex items-center justify-between mb-2">
-                        <div className="relative flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-radius-md flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(subject.color)}>
-                            {SubjectIcon && <SubjectIcon className="w-4 h-4" style={{ color: subject.color }} />}
-                          </div>
-                          <div>
-                            <h4 className="font-medium text-text group-hover:text-accent-blue transition-colors">{subject.name}</h4>
-                            <p className="text-ui-xs text-text-muted">{topics.length} tópicos • {totalQ} questões</p>
-                          </div>
+                    <li key={subject.id} className="space-y-2 py-3">
+                      <div className="flex items-center gap-3">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-radius-md" style={iconTint(subject.color)}>
+                          {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-text">{subject.name}</p>
+                          <p className="text-xs text-text-muted">
+                            {subject.topics} {subject.topics === 1 ? 'tópico' : 'tópicos'} · {NUMBER.format(subject.attempts)} {subject.attempts === 1 ? 'questão' : 'questões'}
+                          </p>
                         </div>
-                        <div className="relative text-right">
-                          <span className="font-display text-display-sm text-text">{Math.round(avgTheta * 10) / 10}/10</span>
-                          <span className="text-ui-sm text-text-muted ml-2">{avgAcc}% acerto</span>
-                        </div>
+                        <span className="shrink-0 text-sm font-semibold tabular-nums text-text">{subject.accuracy}%</span>
                       </div>
-                      <Progress value={avgTheta} max={10} size="md" variant={avgTheta >= 6 ? 'success' : avgTheta >= 4 ? 'warning' : 'danger'} className="h-2 relative" />
-                    </div>
+                      <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-bg-soft">
+                        <div className="h-full rounded-full bg-accent-blue" style={{ width: `${subject.accuracy}%` }} />
+                      </div>
+                    </li>
                   )
                 })}
-              </div>
-            </Card>
-
-            {/* Quick Stats */}
-            <Card variant="elevated" className="perf-card" padding="lg">
-              <h3 className="font-display text-display-sm text-text mb-2">Resumo do Período</h3>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="p-4 bg-bg-soft rounded-radius-lg group">
-                  <div className="font-display text-display-sm text-text tabular-nums group-hover:text-accent-blue transition-colors">{globalStats.totalQuestions}</div>
-                  <div className="text-ui-xs text-text-muted">Questões Respondidas</div>
-                </div>
-                <div className="p-4 bg-bg-soft rounded-radius-lg group">
-                  <div className="font-display text-display-sm text-text tabular-nums group-hover:text-accent-blue transition-colors">{globalStats.avgAccuracy}%</div>
-                  <div className="text-ui-xs text-text-muted">Acerto Médio</div>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4 mt-4">
-                <div className="p-4 bg-bg-soft rounded-radius-lg group">
-                  <div className="font-display text-display-sm text-text tabular-nums group-hover:text-accent-blue transition-colors">{globalStats.totalTime} min</div>
-                  <div className="text-ui-xs text-text-muted">Tempo Total</div>
-                </div>
-                <div className="p-4 bg-bg-soft rounded-radius-lg group">
-                  <div className="font-display text-display-sm text-text tabular-nums group-hover:text-accent-blue transition-colors">{globalStats.totalQuestions ? Math.round(activity.reduce((sum, session) => sum + session.seconds, 0) / globalStats.totalQuestions) : 0} s/questão</div>
-                  <div className="text-ui-xs text-text-muted">Tempo Médio/Questão</div>
-                </div>
-              </div>
-              <Separator className="my-4" />
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="font-medium text-text">Sessões concluídas</h4>
-                  <p className="text-ui-sm text-text-muted">{activity.length} sessões no histórico</p>
-                </div>
-                <Button size="sm" variant="ghost" onClick={() => setActiveTab('evolution')}>Ver histórico</Button>
-              </div>
-            </Card>
-          </div>
-        </TabPanel>
-
-        <TabPanel value="topics" activeValue={activeTab}>
-          <div className="p-6 perf-card">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h3 className="font-display text-display-sm text-text">Todos os Tópicos</h3>
-                <p className="text-text-muted">Detalhamento completo por tópico, ordenado por prioridade</p>
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-border text-left text-ui-sm text-text-muted">
-                    <th className="pb-3 px-4">Matéria</th>
-                    <th className="pb-3 px-4">Tópico</th>
-                    <th className="pb-3 px-4 text-center">θ</th>
-                    <th className="pb-3 px-4 text-center">Acertos</th>
-                    <th className="pb-3 px-4 text-center">Tent.</th>
-                    <th className="pb-3 px-4 text-center">% Acerto</th>
-                    <th className="pb-3 px-4 text-center">Última prática</th>
-                    <th className="pb-3 px-4 text-center">Estado</th>
-                    <th className="pb-3 px-4 text-center">Ação</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {topicPerformance
-                    .sort((a, b) => a.theta - b.theta)
-                    .map((topic) => {
-                      const SubjectIcon = getSubjectIcon(topic.subject)
-                      const subjectColor = getSubjectColor(topic.subject)
-                      const subjectName = getSubjectName(topic.subject)
-                      return (
-                        <tr key={`${topic.subject}-${topic.topic}`} className="border-b border-border/50 hover:bg-bg-soft/50 group">
-                          <td className="py-4 px-4">
-                            <div className="flex items-center gap-2">
-                              <div className="w-6 h-6 rounded-radius flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(subjectColor)}>
-                                {SubjectIcon && <SubjectIcon className="w-3 h-3" />}
-                              </div>
-                              <span className="text-ui-xs text-text-muted">{subjectName}</span>
-                            </div>
-                          </td>
-                          <td className="py-4 px-4 font-medium text-text group-hover:text-accent-blue transition-colors">{topic.topic}</td>
-                          <td className="py-4 px-4 text-center">
-                            <span className={cn('font-display font-medium', topic.theta >= 6 ? 'text-emerald-500' : topic.theta >= 4 ? 'text-amber-500' : 'text-red-500')}>
-                              {topic.theta.toFixed(1)}
-                            </span>
-                          </td>
-                          <td className="py-4 px-4 text-center text-text-muted">{topic.correct}</td>
-                          <td className="py-4 px-4 text-center text-text-muted">{topic.attempts}</td>
-                          <td className="py-4 px-4 text-center">
-                            <span className={cn('font-medium', topic.accuracy >= 80 ? 'text-emerald-500' : topic.accuracy >= 60 ? 'text-amber-500' : 'text-red-500')}>
-                              {topic.accuracy}%
-                            </span>
-                          </td>
-                          <td className="py-4 px-4 text-center">
-                            <span className="text-ui-sm text-text-muted">{topic.lastPracticed}</span>
-                          </td>
-                          <td className="py-4 px-4 text-center">
-                            <Badge variant={
-                              topic.state === 'strong' ? 'success' :
-                              topic.state === 'weak' ? 'warning' : 'default'
-                            } className="text-ui-xs group-hover:scale-105 transition-transform">
-                              {topic.state === 'strong' ? 'Forte' : topic.state === 'weak' ? 'Fraco' : 'Médio'}
-                            </Badge>
-                          </td>
-                          <td className="py-4 px-4 text-center">
-                            <Button variant="ghost" size="sm" className="px-3 py-1 group">
-                              {topic.state === 'weak' ? 'Priorizar' : 'Revisar'}
-                              <ArrowRight className="w-3 h-3 ml-1 group-hover:translate-x-1 transition-transform" />
-                            </Button>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </TabPanel>
-
-        <TabPanel value="evolution" activeValue={activeTab}>
-          <Card variant="elevated" padding="lg">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <h3 className="font-display text-display-sm text-text">Histórico de sessões</h3>
-              <div className="flex gap-2 bg-bg-soft p-1 rounded-radius-lg" role="group" aria-label="Período">
-                {PERIODS.map(p => (
-                  <button
-                    key={p}
-                    onClick={() => setPeriod(p)}
-                    className={cn(
-                      'px-4 py-2 rounded-radius-md text-ui-sm font-medium transition-all group',
-                      period === p ? 'bg-accent-blue text-white' : 'text-text-muted hover:text-text hover:bg-bg-card'
-                    )}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {history.length === 0 ? (
-              <p className="text-text-muted">{user?.studyHistoryUnavailable ? 'Histórico temporariamente indisponível.' : 'Nenhuma sessão registrada neste período.'}</p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {history.map(session => (
-                  <li key={session.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                    <div>
-                      <p className="font-medium text-text">{session.topic}</p>
-                      <p className="text-ui-xs text-text-muted">{session.date} · {session.type}</p>
-                    </div>
-                    <p className="text-ui-sm text-text-muted">{session.correct}/{session.questions} acertos · {session.time} min</p>
-                  </li>
-                ))}
               </ul>
+            ) : (
+              <div className="mt-3 space-y-3">
+                <p className="text-sm text-text-muted">Responda questões para acompanhar seus acertos por matéria.</p>
+                <Link to="/estudar" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent-blue">Começar a estudar <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+              </div>
             )}
           </Card>
-        </TabPanel>
 
-        <TabPanel value="weakness" activeValue={activeTab}>
-          <Card variant="elevated" className="perf-card">
-            <div className="p-6 border-b border-border">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-display text-display-sm text-text">Pontos Críticos</h3>
-                  <p className="text-text-muted">Tópicos com θ &lt; 4.0 que precisam de atenção imediata</p>
+          <Card padding="none" className="space-y-3 p-4 sm:p-5">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-radius-lg bg-amber-100 text-amber-800">
+                <Timer className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <h2 className="font-display text-xl font-semibold text-text">Ritmo de estudo</h2>
+            </div>
+            <dl className="divide-y divide-border">
+              {summary.map(metric => (
+                <div key={metric.label} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-3 text-sm">
+                  <dt className="text-text-muted">{metric.label}</dt>
+                  <dd className="font-semibold tabular-nums text-text">{metric.value}</dd>
                 </div>
-                <Badge variant="warning" className="text-ui-sm">{weakTopics.length} tópicos</Badge>
+              ))}
+            </dl>
+            <Button variant="secondary" size="sm" className="min-h-11 w-full" onClick={() => setActiveTab('evolution')}>
+              Ver histórico <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </Card>
+        </div>
+
+        {lastSimulado && (
+          <Card padding="none" className="p-4 sm:p-5">
+            <div className="relative">
+              <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+                <div className="min-w-0">
+                  <Badge variant="default" className="mb-2">
+                    {lastSimulado.type} · {new Date(lastSimulado.date).toLocaleDateString('pt-BR')}
+                  </Badge>
+                  <h3 className="font-display text-xl font-semibold text-text mb-1 break-words">{lastSimulado.type === 'ENEM' ? 'TRI estimada' : 'Pontuação estimada'}</h3>
+                  <p className="text-text-muted text-ui-sm">
+                    Resultado do último simulado
+                  </p>
+                </div>
+                <div className="text-right">
+                  <div className="font-display text-3xl font-semibold text-text">
+                    {lastSimulado.scaleScore !== null ? lastSimulado.scaleScore : '—'}
+                  </div>
+                  <div className="text-ui-xs text-text-muted">
+                    {lastSimulado.type === 'ENEM' ? '0–1000' : '200–800 por seção'}
+                  </div>
+                </div>
+              </div>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between p-3 bg-bg-soft rounded-radius-lg">
+                  <span className="text-ui-sm text-text-muted">Acertos</span>
+                  <span className="font-medium text-text">{lastSimulado.correct} / {lastSimulado.questions}</span>
+                </div>
+                {Object.entries(lastSimulado.sectionScores).length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-ui-xs text-text-muted">Por seção</p>
+                    {Object.entries(lastSimulado.sectionScores).map(([secao, valor]) => (
+                      <div key={secao} className="flex items-center justify-between text-ui-sm">
+                        <span className="text-text-muted">{({ RW: 'Leitura e Escrita', MA: 'Matemática', LC: 'Linguagens', CH: 'Humanas', CN: 'Natureza', MT: 'Matemática' } as Record<string, string>)[secao] ?? secao}</span>
+                        <span className="font-medium text-text">{valor}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <Progress
+                  value={
+                    lastSimulado.scaleScore !== null
+                      ? lastSimulado.type === 'ENEM'
+                        ? lastSimulado.scaleScore / 10
+                        : (lastSimulado.scaleScore / (800 * Math.max(1, Object.keys(lastSimulado.sectionScores).length))) * 100
+                      : 0
+                  }
+                  max={100}
+                  size="md"
+                  variant="primary"
+                  className="mt-4"
+                />
               </div>
             </div>
-            <div className="p-6">
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {weakTopics.map((topic) => {
-                  const SubjectIcon = getSubjectIcon(topic.subject)
-                  const subjectColor = getSubjectColor(topic.subject)
-                  const subjectName = getSubjectName(topic.subject)
+          </Card>
+        )}
+        {essayError && (
+          <div className="flex flex-wrap items-center gap-3">
+            <p role="alert" className="text-red-500">{essayError}</p>
+            <Button size="sm" variant="secondary" onClick={() => setEssayRetry(retry => retry + 1)}>Tentar novamente</Button>
+          </div>
+        )}
+        {ultimaRedacao && (
+          <Card padding="none" className="p-4 sm:p-5">
+            <div className="relative">
+              {essays.length > 1 && (
+                <label className="flex flex-col gap-2 mb-5 text-ui-sm text-text-muted">
+                  Histórico recente de redações
+                  <select
+                    value={selectedEssay?.id}
+                    onChange={event => setSelectedEssayId(event.target.value)}
+                    className="w-full max-w-lg p-2 bg-bg-soft border border-border rounded-radius-md text-text"
+                  >
+                    {essays.map(essay => (
+                      <option key={essay.id} value={essay.id}>{new Date(essay.date).toLocaleString('pt-BR')} · {essay.result.tema}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+                <div className="min-w-0">
+                  <Badge variant="default" className="mb-2">
+                    {ultimaRedacao.anulado ? 'Anulada' : 'Corrigida'}
+                  </Badge>
+                  <h3 className="font-display text-xl font-semibold text-text mb-1 break-words">
+                    Redação ENEM — {ultimaRedacao.tema}
+                  </h3>
+                  <p className="text-text-muted text-ui-sm">
+                    {ultimaRedacao.palavras} palavras • {ultimaRedacao.linhas} linhas
+                  </p>
+                </div>
+                <div className="text-right">
+                  <div className={cn(
+                    'font-display text-3xl font-semibold tabular-nums',
+                    ultimaRedacao.anulado
+                      ? 'text-red-500'
+                      : ultimaRedacao.total >= 800
+                        ? 'text-emerald-600'
+                        : ultimaRedacao.total >= 600
+                          ? 'text-green-600'
+                          : ultimaRedacao.total >= 400
+                            ? 'text-amber-600'
+                            : 'text-red-600',
+                  )}>
+                    {ultimaRedacao.anulado ? 0 : ultimaRedacao.total}
+                  </div>
+                  <div className="text-ui-xs text-text-muted">de 1000</div>
+                </div>
+              </div>
+
+              {ultimaRedacao.anulado && ultimaRedacao.motivoAnulacao && (
+                <div className="mb-6 p-4 rounded-radius-lg bg-red-50 border border-red-100 text-red-800 text-ui-sm">
+                  <AlertCircle className="w-4 h-4 mr-2 inline" />
+                  <strong>Redação anulada:</strong> {ultimaRedacao.motivoAnulacao}
+                  {ultimaRedacao.fugaTema && ' (fuga total ao tema)'}
+                </div>
+              )}
+
+              <div className="space-y-3">
+                <h4 className="font-medium text-text mb-3">Feedback por competência</h4>
+                {[
+                  { id: 'c1', nome: 'C1 — Norma culta da língua escrita' },
+                  { id: 'c2', nome: 'C2 — Compreensão da proposta' },
+                  { id: 'c3', nome: 'C3 — Organização e coerência' },
+                  { id: 'c4', nome: 'C4 — Conectivos e linguagem' },
+                  { id: 'c5', nome: 'C5 — Proposta de intervenção' },
+                ].map((comp) => {
+                  const nota = ultimaRedacao.competencias[comp.id as CompetenciaId]
                   return (
-                    <Card key={`${topic.subject}-${topic.topic}`} variant="elevated" className="border-l-4 border-amber-500 relative overflow-hidden group">
-                      <div className="absolute inset-0 bg-gradient-to-r from-amber-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                      <div className="relative p-6">
-                        <div className="relative flex items-start gap-4">
-                          <div className="w-12 h-12 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform" style={iconTint(subjectColor)}>
-                            {SubjectIcon && <SubjectIcon className="w-6 h-6" />}
-                          </div>
-                          <div className="relative flex-1">
-                            <div className="flex items-center gap-2 mb-2">
-                              <h4 className="font-medium text-text group-hover:text-accent-blue transition-colors">{topic.topic}</h4>
-                              <Badge variant="warning" className="text-ui-xs">{subjectName}</Badge>
-                            </div>
-                            <div className="grid grid-cols-3 gap-4 mb-4">
-                              <div className="text-center p-3 bg-bg-soft rounded-radius-lg group">
-                                <div className="font-display text-display-sm text-red-500 group-hover:text-accent-blue transition-colors">{topic.theta.toFixed(1)}</div>
-                                <div className="text-ui-xs text-text-muted">θ atual</div>
-                              </div>
-                              <div className="text-center p-3 bg-bg-soft rounded-radius-lg group">
-                                <div className="font-display text-display-sm text-amber-500 group-hover:text-accent-blue transition-colors">{topic.accuracy}%</div>
-                                <div className="text-ui-xs text-text-muted">Acerto</div>
-                              </div>
-                              <div className="text-center p-3 bg-bg-soft rounded-radius-lg group">
-                                <div className="font-display text-display-sm text-text-muted group-hover:text-accent-blue transition-colors">{topic.attempts}</div>
-                                <div className="text-ui-xs text-text-muted">Tentativas</div>
-                              </div>
-                            </div>
-                            <div className="flex gap-2">
-                              <Button size="sm" className="flex-1 group" variant="primary">
-                                <Target className="w-4 h-4 mr-2 group-hover:scale-110 transition-transform" /> Priorizar
-                              </Button>
-                              <Button size="sm" variant="ghost" className="flex-1 group">
-                                <Brain className="w-4 h-4 mr-2 group-hover:scale-110 transition-transform" /> Conceito
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
+                    <div key={comp.id} className="p-3 rounded-radius-lg border border-border/50 bg-bg-soft/30">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-1">
+                        <span className="font-medium text-text">{comp.nome}</span>
+                        <span className={cn('font-mono text-ui-xs font-bold', corCompetencia(nota))}>
+                          {nota}/200
+                        </span>
                       </div>
-                    </Card>
+                      <p className="text-ui-sm text-text-muted">{ultimaRedacao.feedback[comp.id as CompetenciaId]}</p>
+                    </div>
                   )
                 })}
               </div>
             </div>
           </Card>
-        </TabPanel>
-      </div>
+        )}
+
+      </TabPanel>
+
+      <TabPanel id="topics-panel" aria-labelledby="topics-trigger" value="topics" activeValue={activeTab} className="motion-reduce:animate-none">
+        <Card padding="none" className="p-4 sm:p-5">
+          <h2 className="font-display text-xl font-semibold text-text">Todos os tópicos</h2>
+          <p className="mt-1 text-sm text-text-muted">Ordenados da menor para a maior proficiência.</p>
+          {topicPerformance.length ? (
+            <ul className="mt-3 divide-y divide-border">
+              {[...topicPerformance].sort((a, b) => a.theta - b.theta).map(topic => (
+                <li key={`${topic.subject}-${topic.topic}`} className="grid min-w-0 gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                  <div className="min-w-0">
+                    <h3 className="break-words text-sm font-semibold text-text">{topic.topic}</h3>
+                    <p className="mt-1 text-xs text-text-muted">{getSubjectName(topic.subject)} · {topic.lastPracticed}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-muted">
+                    <span><strong className="text-text">{topic.accuracy}%</strong> · {topic.correct}/{topic.attempts} acertos</span>
+                    <span>Proficiência <strong className="text-text">{NUMBER.format(Number(topic.theta.toFixed(1)))}/10</strong></span>
+                    <Badge variant={topic.state === 'strong' ? 'success' : topic.state === 'weak' ? 'warning' : 'default'}>
+                      {topic.state === 'strong' ? 'Forte' : topic.state === 'weak' ? 'Prioridade' : 'Em progresso'}
+                    </Badge>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-4 text-sm text-text-muted">Os tópicos praticados aparecem aqui depois da primeira sessão.</p>}
+        </Card>
+      </TabPanel>
+
+      <TabPanel id="evolution-panel" aria-labelledby="evolution-trigger" value="evolution" activeValue={activeTab} className="motion-reduce:animate-none">
+        <Card padding="none" className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 className="font-display text-xl font-semibold text-text">Histórico de sessões</h2>
+            <div className="flex flex-wrap gap-1 bg-bg-soft p-1 rounded-radius-lg" role="group" aria-label="Período">
+              {PERIODS.map(p => (
+                <button
+                  key={p}
+                  type="button"
+                  aria-pressed={period === p}
+                  onClick={() => setPeriod(p)}
+                  className={cn(
+                    'min-h-11 px-3 rounded-radius-md text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue',
+                    period === p ? 'bg-accent-blue !text-white' : 'text-text-muted hover:text-text hover:bg-bg-card'
+                  )}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          </div>
+          {history.length === 0 ? (
+            <p className="text-text-muted">{user?.studyHistoryUnavailable ? 'Histórico temporariamente indisponível.' : 'Nenhuma sessão registrada neste período.'}</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {history.map(session => (
+                <li key={session.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                  <div>
+                    <p className="font-medium text-text">{session.topic}</p>
+                    <p className="text-ui-xs text-text-muted">{session.date} · {session.type}</p>
+                  </div>
+                  <p className="text-ui-sm text-text-muted">{session.correct}/{session.questions} acertos · {session.time} min</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </TabPanel>
+
+      <TabPanel id="weakness-panel" aria-labelledby="weakness-trigger" value="weakness" activeValue={activeTab} className="motion-reduce:animate-none">
+        <Card padding="none" className="space-y-3 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-xl font-semibold text-text">Tópicos para revisar</h2>
+            {weakTopics.length > 0 && <Badge variant="warning">{weakTopics.length} {weakTopics.length === 1 ? 'tópico' : 'tópicos'}</Badge>}
+          </div>
+          {weakTopics.length ? (
+            <ul className="divide-y divide-border">
+              {weakTopics.slice().sort((a, b) => a.theta - b.theta).map(topic => (
+                <li key={`${topic.subject}-${topic.topic}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+                  <div className="min-w-0">
+                    <h3 className="break-words text-sm font-semibold text-text">{topic.topic}</h3>
+                    <p className="mt-1 text-xs text-text-muted">{getSubjectName(topic.subject)}</p>
+                  </div>
+                  <span className="text-sm text-text-muted">{topic.correct}/{topic.attempts} acertos · {topic.accuracy}%</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-text-muted">{topicPerformance.length ? 'Nenhum tópico ficou abaixo de 4 em proficiência.' : 'Pratique para identificar os tópicos que precisam de revisão.'}</p>
+          )}
+          <Link to={weakTopics.length ? '/revisao' : '/estudar'} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-accent-blue">
+            {weakTopics.length ? 'Ir para Revisão' : 'Ir para Estudar'} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </Card>
+      </TabPanel>
     </div>
   )
 }

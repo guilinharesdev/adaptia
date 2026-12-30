@@ -1,65 +1,18 @@
-"use client";
-
-import { useState, useEffect } from 'react'
-import { gsap } from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Award, Camera, CheckCircle, Download, Edit, Lock, Palette, Settings, Sun, Trash2, User } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
-import { getUserData, getSubjectIcon, getSubjectColor, getSubjectName } from '../lib/user-data'
+import { getUserData } from '../lib/user-data'
+import { Avatar } from '../components/ui/Avatar'
+import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
-import { Badge } from '../components/ui/Badge'
-import { Progress } from '../components/ui/Progress'
-import { Avatar } from '../components/ui/Avatar'
 import { Input } from '../components/ui/Input'
-import { Tabs, TabPanel } from '../components/ui/Tabs'
 import { Modal } from '../components/ui/Modal'
-import { Progress as CircularProgress } from '../components/ui/Progress'
+import { Progress } from '../components/ui/Progress'
 import { Select } from '../components/ui/Select'
-import { Separator } from '../components/ui/Separator'
-import {
-  User,
-  Award,
-  Flame,
-  Zap,
-  Shield,
-  Bell,
-  Mail,
-  Lock,
-  Eye,
-  EyeOff,
-  Camera,
-  Edit,
-  Save,
-  X,
-  CheckCircle,
-  AlertCircle,
-  Trash2,
-  Download,
-  Settings,
-  Palette,
-  Image,
-  Link2,
-  Sun,
-  Monitor,
-  Smartphone,
-  Globe,
-  Key,
-  Activity,
-  Heart,
-  Star,
-  Target,
-  Trophy,
-  Medal,
-  Crown,
-  Diamond,
-  RotateCcw,
-  FileText,
-  Calendar,
-} from 'lucide-react'
+import { Tabs, TabPanel } from '../components/ui/Tabs'
 import { cn } from '../lib/utils'
-import { MOCK_USER } from '../lib/utils'
-
-gsap.registerPlugin(ScrollTrigger)
 
 const AVATARS = [
   '🧠', '🚀', '🎯', '📚', '💡', '⚡', '🌟', '🔥',
@@ -68,17 +21,28 @@ const AVATARS = [
   '🐼', '🐷', '🐸', '🐵', '🐔', '🐦', '🐤', '🦄',
 ]
 
-const TIER_COLORS = {
-  bronze: { bg: 'bg-amber-500/15', text: 'text-amber-400', border: 'border-amber-500/30', icon: '🥉' },
-  silver: { bg: 'bg-slate-400/15', text: 'text-slate-300', border: 'border-slate-400/30', icon: '🥈' },
-  gold: { bg: 'bg-yellow-500/15', text: 'text-yellow-400', border: 'border-yellow-500/30', icon: '🥇' },
-  platinum: { bg: 'bg-slate-300/15', text: 'text-slate-200', border: 'border-slate-300/30', icon: '💎' },
-  diamond: { bg: 'bg-cyan-400/15', text: 'text-cyan-300', border: 'border-cyan-400/30', icon: '💠' },
+const TIER_LABELS = {
+  bronze: 'Bronze', silver: 'Prata', gold: 'Ouro', platinum: 'Platina', diamond: 'Diamante',
 }
 
-export function Perfil() {
-  gsap.registerPlugin(ScrollTrigger)
+const STUDY_GOALS = [
+  { value: 'ENEM', label: 'ENEM' },
+  { value: 'SAT', label: 'SAT Digital' },
+  { value: 'VESTIBULAR', label: 'Vestibulares' },
+  { value: 'GERAL', label: 'Estudos gerais' },
+]
 
+const TABS = [
+  { value: 'perfil', label: 'Perfil', icon: User },
+  { value: 'medalhas', label: 'Medalhas', icon: Award },
+  { value: 'conta', label: 'Conta', icon: Settings },
+  { value: 'preferencias', label: 'Preferências', icon: Palette },
+  { value: 'dados', label: 'Dados', icon: Download },
+]
+
+const NUMBER = new Intl.NumberFormat('pt-BR')
+
+export function Perfil() {
   const { user, isDemo, updateProfile, changePassword, deleteAccount } = useAuth()
   const [activeTab, setActiveTab] = useState('perfil')
   const [editMode, setEditMode] = useState(false)
@@ -90,8 +54,6 @@ export function Perfil() {
     avatar: user?.avatar || '🧠',
     studyGoal: user?.studyGoal ?? 'ENEM',
     dailyGoal: user?.dailyGoal ?? 10,
-    notifications: true,
-    weeklyReport: true,
   })
   const [passwordData, setPasswordData] = useState({ current: '', new: '', confirm: '' })
   const [profilePassword, setProfilePassword] = useState('')
@@ -99,17 +61,9 @@ export function Perfil() {
   const [operation, setOperation] = useState<'profile' | 'password' | 'delete' | null>(null)
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null)
   const [deleteError, setDeleteError] = useState('')
-  const [mounted, setMounted] = useState(false)
   const changingEmail = !isDemo && formData.email.trim().toLowerCase() !== user?.email
 
-  // Get real user data
-  const userData = getUserData(user)
-  const { medals, stats } = userData
-
-  useEffect(() => {
-    setMounted(true)
-    gsap.fromTo('.profile-card', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.05, ease: 'power3.out' })
-  }, [])
+  const { medals } = getUserData(user)
 
   const cancelProfile = () => {
     setFormData(current => ({
@@ -213,648 +167,210 @@ export function Perfil() {
     }
   }
 
-  const tierProgress = (earned: boolean, progress: number, target: number) => {
-    if (earned) return 100
-    return Math.min((progress / target) * 100, 100)
-  }
-
-  if (!mounted) {
-    return (
-      <div className="space-y-6">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-          <div className="space-y-4">
-            <div className="h-6 w-32 bg-bg-soft rounded animate-pulse" />
-            <div className="h-10 w-80 bg-bg-soft rounded animate-pulse" />
-          </div>
-          <div className="h-12 w-48 bg-bg-soft rounded animate-pulse" />
-        </div>
-        <Card variant="gradient-border" className="animate-pulse" padding="lg" />
-        <Tabs tabs={[
-          { value: 'perfil', label: 'Perfil', icon: User },
-          { value: 'medalhas', label: 'Medalhas', icon: Award },
-          { value: 'conta', label: 'Conta', icon: Settings },
-          { value: 'preferencias', label: 'Preferências', icon: Palette },
-          { value: 'dados', label: 'Dados', icon: Download },
-        ]} value={activeTab} onChange={setActiveTab} variant="pills" fullWidth />
-        <div className="mt-6 space-y-6">
-          {[...Array(3)].map((_, i) => (
-            <Card key={i} variant="elevated" className="animate-pulse" padding="lg" />
-          ))}
-        </div>
-      </div>
-    )
-  }
+  const earned = medals.filter(medal => medal.earned).length
+  const upcoming = medals.filter(medal => !medal.earned).slice(0, 3)
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-        <div>
-          <Badge variant="primary" className="mb-3">Perfil & Configurações</Badge>
-          <h1 className="font-display text-display-lg text-text">Seu <span className="text-gradient">perfil</span></h1>
-          <p className="text-text-muted mt-2 max-w-xl">
-            Gerencie sua identidade, conquistas, conta e preferências de estudo.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Button variant="ghost" size="sm" className="group"><Download className="w-4 h-4 mr-1 group-hover:scale-110 transition-transform" /> Exportar Dados</Button>
-          <Button variant="ghost" size="sm" className="group"><Settings className="w-4 h-4 mr-1 group-hover:rotate-90 transition-transform" /> Avançado</Button>
-        </div>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-5">
+      <header className="space-y-3">
+        <Badge variant="outline">Conta NEON</Badge>
+        <h1 className="font-display text-4xl font-bold tracking-tight text-text sm:text-display-lg">Seu <span className="text-gradient">perfil</span></h1>
+        <p className="max-w-xl text-text-muted">Atualize suas metas de estudo e acompanhe suas conquistas.</p>
+      </header>
+
+      <Tabs tabs={TABS} value={activeTab} onChange={setActiveTab} variant="underline"
+        className="[&_[role=tablist]]:flex-wrap [&_[role=tab]]:min-h-11 [&_[role=tab]]:px-3 [&_[aria-selected=true]]:bg-[var(--accent-blue-light)] [&_[aria-selected=true]]:!text-accent-blue" />
 
       {notice && (
-        <p role={notice.error ? 'alert' : 'status'} className={notice.error ? 'text-red-500' : 'text-emerald-500'}>
-          {notice.text}
-        </p>
+        <p role={notice.error ? 'alert' : 'status'} className={cn(
+          'rounded-radius-md border px-4 py-3 text-sm',
+          notice.error ? 'border-red-200 bg-red-50 text-red-800' : 'border-accent-blue/20 bg-[var(--accent-blue-light)] text-text',
+        )}>{notice.text}</p>
       )}
 
-      {/* Profile Header */}
-      <Card variant="gradient-border" className="profile-card relative overflow-hidden" padding="lg">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-gradient-to-bl from-accent-blue/10 to-transparent rounded-full blur-3xl" />
-        <div className="relative">
-          <div className="flex flex-col lg:flex-row lg:items-center gap-6 lg:gap-8">
-            <div className="relative flex-shrink-0 group">
-              <Avatar name={formData.name} avatar={formData.avatar} size="2xl" border className="group-hover:scale-105 transition-transform duration-base" />
-              {editMode && (
-                <button
-                  onClick={() => setShowAvatarModal(true)}
-                  className="absolute bottom-2 right-2 w-10 h-10 rounded-full bg-accent-blue text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform"
-                  aria-label="Alterar avatar"
-                >
-                  <Camera className="w-5 h-5" />
-                </button>
+      <TabPanel id="perfil-panel" aria-labelledby="perfil-trigger" value="perfil" activeValue={activeTab} className="motion-reduce:animate-none">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <Card padding="none" className="min-w-0 overflow-hidden border-accent-blue/30 shadow-glow-blue">
+            <div className="flex flex-wrap items-center gap-3 border-b border-accent-blue/20 bg-gradient-to-br from-accent-blue/15 via-accent-blue/5 to-bg-card p-4 sm:p-5">
+              <Avatar name={formData.name} avatar={formData.avatar} size="xl" border className="shrink-0" />
+              <div className="min-w-0 flex-1">
+                <h2 className="break-words font-display text-xl font-semibold text-text">{user?.name || 'Perfil'}</h2>
+                <p className="text-sm text-text-muted">Nível {user?.level ?? 1} · {NUMBER.format(user?.xp ?? 0)} XP</p>
+              </div>
+              <Button type="button" variant="secondary" size="sm" onClick={() => setShowAvatarModal(true)} disabled={operation !== null}
+                className="min-h-11" leftIcon={<Camera className="h-4 w-4" />}>Alterar avatar</Button>
+            </div>
+
+            <div className="space-y-4 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-semibold text-text">Dados e metas</h2>
+                {!editMode && (
+                  <Button type="button" variant="secondary" size="sm" className="min-h-11" onClick={() => setEditMode(true)}
+                    leftIcon={<Edit className="h-4 w-4" />}>Editar perfil</Button>
+                )}
+              </div>
+              {editMode ? (
+                <form className="grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); void handleSaveProfile() }}>
+                  <Input label="Nome completo" autoComplete="name" required value={formData.name}
+                    onChange={event => setFormData(previous => ({ ...previous, name: event.target.value }))} />
+                  <Input label="E-mail" type="email" autoComplete="email" required={!isDemo} value={formData.email}
+                    onChange={event => setFormData(previous => ({ ...previous, email: event.target.value }))} />
+                  {changingEmail && (
+                    <Input label="Senha atual para alterar o e-mail" type="password" autoComplete="current-password" required className="sm:col-span-2"
+                      value={profilePassword} onChange={event => setProfilePassword(event.target.value)} />
+                  )}
+                  <Select label="Meta principal" value={formData.studyGoal} options={STUDY_GOALS}
+                    onChange={studyGoal => setFormData(previous => ({ ...previous, studyGoal }))} />
+                  <Input label="Meta diária (questões)" type="number" required min={1} max={500} value={formData.dailyGoal || ''}
+                    onChange={event => setFormData(previous => ({ ...previous, dailyGoal: Number(event.target.value) }))} />
+                  <div className="flex flex-wrap gap-2 sm:col-span-2">
+                    <Button type="submit" loading={operation === 'profile'} disabled={operation !== null || (changingEmail && !profilePassword)}
+                      className="min-h-11 !text-white">Salvar alterações</Button>
+                    <Button type="button" variant="secondary" disabled={operation !== null} className="min-h-11" onClick={cancelProfile}>Cancelar</Button>
+                  </div>
+                </form>
+              ) : (
+                <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <dt className="text-xs text-text-muted">E-mail</dt>
+                    <dd className="mt-1 break-words text-sm text-text">{formData.email || 'Sem e-mail cadastrado'}</dd>
+                    {!isDemo && (
+                      <dd className="mt-1 text-xs text-text-muted">
+                        {user?.emailVerified ? 'E-mail confirmado' : <Link to="/confirmar-email" className="font-medium text-accent-blue hover:underline">Confirmar e-mail</Link>}
+                      </dd>
+                    )}
+                  </div>
+                  <div>
+                    <dt className="text-xs text-text-muted">Meta principal</dt>
+                    <dd className="mt-1 text-sm text-text">{STUDY_GOALS.find(goal => goal.value === formData.studyGoal)?.label ?? formData.studyGoal}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-text-muted">Meta diária</dt>
+                    <dd className="mt-1 text-sm text-text">{formData.dailyGoal} {formData.dailyGoal === 1 ? 'questão por dia' : 'questões por dia'}</dd>
+                  </div>
+                </dl>
               )}
             </div>
-            <div className="flex-1 text-center lg:text-left">
-              <div className="flex items-center justify-center lg:justify-start gap-3 mb-2">
-                <h1 className="font-display text-display-lg text-text">{formData.name}</h1>
-                {editMode && (
-                  <input
-                    type="text"
-                    value={formData.name}
-                    onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                    className="w-48 px-3 py-2 bg-bg-soft border border-border rounded-radius-md text-text text-center font-display text-display-sm"
-                  />
-                )}
-              </div>
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 text-ui-sm text-text-muted">
-                <span className="flex items-center gap-1 group"><Award className="w-4 h-4 group-hover:text-accent-blue transition-colors" /> Nível {user?.level}</span>
-                <span className="flex items-center gap-1 group"><Zap className="w-4 h-4 group-hover:text-accent-blue transition-colors" /> {user?.xp?.toLocaleString()} XP</span>
-                <span className="flex items-center gap-1 group"><Flame className="w-4 h-4 group-hover:text-accent-blue transition-colors" /> {user?.streak} dias streak</span>
-                <span className="flex items-center gap-1 group"><Trophy className="w-4 h-4 group-hover:text-accent-blue transition-colors" /> Rank #{user?.rank}</span>
-              </div>
-              <div className="flex flex-wrap items-center justify-center lg:justify-end gap-3">
-                {editMode ? (
-                  <>
-                    <Button variant="secondary" onClick={cancelProfile} disabled={operation !== null} className="group"><X className="w-4 h-4 mr-1 group-hover:rotate-90 transition-transform" /> Cancelar</Button>
-                    <Button onClick={handleSaveProfile} loading={operation === 'profile'} disabled={changingEmail && !profilePassword} className="group"><Save className="w-4 h-4 mr-1 group-hover:scale-110 transition-transform" /> Salvar</Button>
-                  </>
-                ) : (
-                  <Button variant="ghost" onClick={() => setEditMode(true)} className="group"><Edit className="w-4 h-4 mr-1 group-hover:rotate-90 transition-transform" /> Editar Perfil</Button>
-                )}
-              </div>
+          </Card>
+
+          <Card padding="none" className="space-y-3 p-4 sm:p-5">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-radius-lg bg-amber-100 text-amber-800">
+                <Award className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <h2 className="font-display text-xl font-semibold text-text">Progresso</h2>
             </div>
-          </div>
-        </div>
-      </Card>
-
-      {/* Tabs */}
-      <Tabs tabs={[
-        { value: 'perfil', label: 'Perfil', icon: User },
-        { value: 'medalhas', label: 'Medalhas', icon: Award },
-        { value: 'conta', label: 'Conta', icon: Settings },
-        { value: 'preferencias', label: 'Preferências', icon: Palette },
-        { value: 'dados', label: 'Dados', icon: Download },
-      ]} value={activeTab} onChange={setActiveTab} variant="pills" fullWidth />
-
-      <div className="mt-6">
-        {/* Perfil Tab */}
-        <TabPanel value="perfil" activeValue={activeTab}>
-          <div className="grid lg:grid-cols-3 gap-6">
-            {/* Main Info */}
-            <div className="lg:col-span-2 space-y-6">
-              <Card variant="elevated" className="profile-card relative overflow-hidden group" padding="lg">
-                <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="relative">
-                  <h3 className="font-display text-display-sm text-text mb-2 group-hover:text-accent-blue transition-colors">Informações Básicas</h3>
-                  <div className="space-y-6">
-                    {editMode ? (
-                      <>
-                        <Input label="Nome Completo" value={formData.name} onChange={e => setFormData(p => ({ ...p, name: e.target.value }))} />
-                        <Input label="E-mail" type="email" value={formData.email} onChange={e => setFormData(p => ({ ...p, email: e.target.value }))} />
-                        {changingEmail && (
-                          <Input label="Senha atual para alterar o e-mail" type="password" autoComplete="current-password"
-                            value={profilePassword} onChange={event => setProfilePassword(event.target.value)} />
-                        )}
-                        <div className="grid grid-cols-2 gap-4">
-                          <Select
-                            label="Meta Principal"
-                            value={formData.studyGoal}
-                            onChange={studyGoal => setFormData(p => ({ ...p, studyGoal }))}
-                            options={[
-                              { value: 'ENEM', label: 'ENEM' },
-                              { value: 'SAT', label: 'SAT Digital' },
-                              { value: 'VESTIBULAR', label: 'Vestibulares' },
-                              { value: 'GERAL', label: 'Estudos Gerais' },
-                            ]}
-                          />
-                          <Input label="Meta Diária (questões)" type="number" min={1} max={500}
-                            value={formData.dailyGoal || ''} onChange={e => setFormData(p => ({ ...p, dailyGoal: Number(e.target.value) }))} />
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="grid grid-cols-2 gap-4">
-                          <div className="group">
-                            <label className="label">Nome</label>
-                            <p className="text-text group-hover:text-accent-blue transition-colors">{formData.name}</p>
-                          </div>
-                          <div className="group">
-                            <label className="label">E-mail</label>
-                            <p className="text-text-muted group-hover:text-accent-blue transition-colors">{formData.email}</p>
-                            {!isDemo && (user?.emailVerified
-                              ? <span className="text-sm text-text-muted">E-mail confirmado</span>
-                              : <a href="/confirmar-email" className="text-sm text-accent-blue hover:underline">Confirmar e-mail</a>)}
-                          </div>
-                          <div className="group">
-                            <label className="label">Meta Principal</label>
-                            <Badge variant="primary" className="group-hover:scale-105 transition-transform">{formData.studyGoal}</Badge>
-                          </div>
-                          <div className="group">
-                            <label className="label">Meta Diária</label>
-                            <p className="text-text group-hover:text-accent-blue transition-colors">{formData.dailyGoal} questões/dia</p>
-                          </div>
-                        </div>
-                      </>
-                    )}
-                    <div className="pt-4 border-t border-border flex gap-3">
-                      {editMode ? (
+            <dl className="divide-y divide-border text-sm">
+              {([
+                ['Sequência atual', `${user?.streak ?? 0} ${user?.streak === 1 ? 'dia' : 'dias'}`],
+                ['Ranking global', <Link to="/ranking" className="font-medium text-accent-blue hover:underline">Ver posição</Link>],
+                ['Medalhas', medals.length ? `${earned} de ${medals.length}` : 'Nenhuma conquistada'],
+              ] as const).map(([label, value]) => (
+                <div key={label} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2.5">
+                  <dt className="text-text-muted">{label}</dt>
+                  <dd className="font-semibold tabular-nums text-text">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {upcoming.length > 0 && (
+              <div className="space-y-2 border-t border-border pt-3">
+                <h3 className="text-sm font-semibold text-text">Próximas medalhas</h3>
+                <ul className="space-y-3">
+                  {upcoming.map(medal => (
+                    <li key={medal.id} className="space-y-1">
+                      <p className="text-sm font-medium text-text"><span aria-hidden="true">{medal.icon} </span>{medal.name}</p>
+                      <p className="text-xs text-text-muted">{medal.description}</p>
+                      {medal.target != null && (
                         <>
-                          <Button variant="secondary" onClick={cancelProfile} disabled={operation !== null} className="group"><X className="w-4 h-4 mr-1 group-hover:rotate-90 transition-transform" /> Cancelar</Button>
-                          <Button onClick={handleSaveProfile} loading={operation === 'profile'} disabled={changingEmail && !profilePassword} className="group"><Save className="w-4 h-4 mr-1 group-hover:scale-110 transition-transform" /> Salvar Alterações</Button>
+                          <Progress value={medal.progress ?? 0} max={medal.target} size="sm" aria-label={medal.name} />
+                          <p className="text-xs tabular-nums text-text-muted">{NUMBER.format(medal.progress ?? 0)} de {NUMBER.format(medal.target)}</p>
                         </>
-                      ) : (
-                        <Button variant="ghost" onClick={() => setEditMode(true)} className="group"><Edit className="w-4 h-4 mr-1 group-hover:rotate-90 transition-transform" /> Editar</Button>
                       )}
-                    </div>
-                  </div>
-                </div>
-              </Card>
-
-              <Card variant="elevated" className="profile-card relative overflow-hidden group" padding="lg">
-                <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="relative">
-                  <h3 className="font-display text-display-sm text-text mb-2 group-hover:text-accent-blue transition-colors">Avatar</h3>
-                  <div className="flex items-center gap-6 mb-6">
-                    <Avatar name={formData.name} avatar={formData.avatar} size="2xl" border className="group-hover:scale-105 transition-transform duration-base" />
-                    <div className="group">
-                      <h4 className="font-medium text-text mb-2 group-hover:text-accent-blue transition-colors">Seu avatar atual</h4>
-                      <p className="text-text-muted">Escolha um emoji que te represente</p>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-8 gap-3">
-                    {AVATARS.map((avatar) => (
-                      <button
-                        key={avatar}
-                        onClick={() => handleAvatarSelect(avatar)}
-                        className={cn(
-                          'w-12 h-12 rounded-radius-lg text-2xl flex items-center justify-center transition-all group relative overflow-hidden',
-                          formData.avatar === avatar
-                            ? 'border-2 border-accent-blue bg-accent-blue/10 scale-110 shadow-glow-blue'
-                            : 'bg-bg-soft border border-border hover:border-accent-blue/50 hover:scale-105'
-                        )}
-                        aria-label={`Avatar ${avatar}`}
-                        aria-pressed={formData.avatar === avatar}
-                      >
-                        <div className="absolute inset-0 bg-gradient-to-br from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                        <span className="relative">{avatar}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </Card>
-            </div>
-
-            {/* Stats Sidebar */}
-            <div className="space-y-6">
-              <Card variant="elevated" className="profile-card relative overflow-hidden group" padding="lg">
-                <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="relative">
-                  <h3 className="font-display text-display-sm text-text mb-2 group-hover:text-accent-blue transition-colors">Estatísticas Rápidas</h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="p-4 bg-bg-soft rounded-radius-lg group">
-                      <div className="font-display text-display-sm text-text tabular-nums group-hover:text-accent-blue transition-colors">{user?.level}</div>
-                      <div className="text-ui-xs text-text-muted">Nível Atual</div>
-                    </div>
-                    <div className="p-4 bg-bg-soft rounded-radius-lg group">
-                      <div className="font-display text-display-sm text-text tabular-nums group-hover:text-accent-blue transition-colors">{user?.xp?.toLocaleString()}</div>
-                      <div className="text-ui-xs text-text-muted">XP Total</div>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4 mt-4">
-                    <div className="p-4 bg-bg-soft rounded-radius-lg group">
-                      <div className="font-display text-display-sm text-text tabular-nums group-hover:text-accent-blue transition-colors">{user?.streak}</div>
-                      <div className="text-ui-xs text-text-muted">Dias Streak</div>
-                    </div>
-                    <div className="p-4 bg-bg-soft rounded-radius-lg group">
-                      <div className="font-display text-display-sm text-text group-hover:text-accent-blue transition-colors">#{user?.rank}</div>
-                      <div className="text-ui-xs text-text-muted">Ranking Global</div>
-                    </div>
-                  </div>
-                  <Separator className="my-4" />
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="p-4 bg-bg-soft rounded-radius-lg group">
-                      <div className="font-display text-display-sm text-text tabular-nums group-hover:text-accent-blue transition-colors">{medals.filter(m => m.earned).length}</div>
-                      <div className="text-ui-xs text-text-muted">Medalhas Conquistadas</div>
-                    </div>
-                    <div className="p-4 bg-bg-soft rounded-radius-lg group">
-                      <div className="font-display text-display-sm text-text tabular-nums group-hover:text-accent-blue transition-colors">{medals.filter(m => !m.earned).length}</div>
-                      <div className="text-ui-xs text-text-muted">Medalhas Pendentes</div>
-                    </div>
-                  </div>
-                </div>
-              </Card>
-
-              <Card variant="elevated" className="profile-card relative overflow-hidden group" padding="lg">
-                <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="relative">
-                  <h3 className="font-display text-display-sm text-text mb-2 group-hover:text-accent-blue transition-colors">Próximos Marcos</h3>
-                  <div className="space-y-4">
-                    {medals.filter(m => !m.earned).slice(0, 3).map((medal) => (
-                      <div key={medal.id} className="p-4 bg-bg-soft rounded-radius-lg group relative overflow-hidden">
-                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                        <div className="relative flex items-center justify-between mb-3">
-                          <div className="relative flex items-center gap-3">
-                            <span className="text-2xl group-hover:scale-110 transition-transform">{TIER_COLORS[medal.tier].icon}</span>
-                            <div>
-                              <h4 className="font-medium text-text group-hover:text-accent-blue transition-colors">{medal.name}</h4>
-                              <p className="text-ui-xs text-text-muted">{medal.description}</p>
-                            </div>
-                          </div>
-                          <Badge variant={medal.tier === 'diamond' ? 'info' : medal.tier === 'platinum' ? 'default' : medal.tier === 'gold' ? 'warning' : medal.tier === 'silver' ? 'default' : 'warning'} className="text-ui-xs group-hover:scale-105 transition-transform">
-                            {medal.tier}
-                          </Badge>
-                        </div>
-                        <Progress value={medal.progress ?? 0} max={medal.target} size="sm" variant="primary" className="relative" />
-                        <p className="relative text-ui-xs text-text-muted mt-1 group-hover:text-accent-blue transition-colors">{medal.progress?.toLocaleString() ?? '-'} / {medal.target?.toLocaleString() ?? '-'}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </Card>
-            </div>
-          </div>
-        </TabPanel>
-
-        {/* Medalhas Tab */}
-        <TabPanel value="medalhas" activeValue={activeTab}>
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="font-display text-display-sm text-text">Suas Conquistas</h3>
-                <p className="text-text-muted">{medals.filter(m => m.earned).length} de {medals.length} conquistadas</p>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <Progress value={medals.filter(m => m.earned).length} max={medals.length} className="w-48" variant="primary" />
-            </div>
+            )}
+            <Button type="button" variant="secondary" size="sm" className="min-h-11 w-full" onClick={() => setActiveTab('medalhas')}>Ver medalhas</Button>
+          </Card>
+        </div>
+      </TabPanel>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {medals.map((medal) => {
-                const colors = TIER_COLORS[medal.tier]
-                return (
-                  <Card key={medal.id} variant="elevated" className={cn('profile-card relative overflow-hidden group', medal.earned ? '' : 'opacity-60')}>
-                    <div className={cn("absolute inset-0 bg-gradient-to-bl from-transparent to-current opacity-10", colors.text)} />
-                    <div className="relative p-6">
-                      <div className="relative flex items-start justify-between mb-4">
-                        <div className={cn('w-14 h-14 rounded-radius-lg flex items-center justify-center text-3xl group-hover:scale-110 transition-transform', colors.bg)}>
-                          {medal.icon}
-                        </div>
-                        <Badge variant={medal.tier === 'diamond' ? 'info' : medal.tier === 'platinum' ? 'default' : medal.tier === 'gold' ? 'warning' : medal.tier === 'silver' ? 'default' : 'warning'} className="text-ui-xs group-hover:scale-105 transition-transform">
-                          {medal.tier.toUpperCase()}
-                        </Badge>
-                      </div>
-                      <h4 className="font-medium text-text mb-1 group-hover:text-accent-blue transition-colors">{medal.name}</h4>
-                      <p className="text-ui-sm text-text-muted mb-4">{medal.description}</p>
-                      {medal.earned ? (
-                        <div className="flex items-center gap-2 text-ui-xs text-emerald-500">
-                          <CheckCircle className="w-4 h-4" />
-                          <span>{medal.date ? `Conquistada em ${medal.date}` : 'Conquistada'}</span>
-                        </div>
-                      ) : (
-                        <div>
-                          <Progress value={medal.progress ?? 0} max={medal.target} size="sm" className="mb-2 relative" variant="primary" />
-                          <p className="text-ui-xs text-text-muted">{medal.progress?.toLocaleString() ?? '-'} / {medal.target?.toLocaleString() ?? '-'}</p>
-                        </div>
-                      )}
-                    </div>
-                  </Card>
-                )
-              })}
-            </div>
+      <TabPanel id="medalhas-panel" aria-labelledby="medalhas-trigger" value="medalhas" activeValue={activeTab} className="space-y-4 motion-reduce:animate-none">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-xl font-semibold text-text">Suas conquistas</h2>
+            <p className="text-sm text-text-muted">{medals.length ? `${earned} de ${medals.length} conquistadas` : 'Suas medalhas aparecem aqui conforme você estuda.'}</p>
           </div>
-        </TabPanel>
-
-        {/* Conta Tab */}
-        <TabPanel value="conta" activeValue={activeTab}>
-          <div className="space-y-6">
-            <Card variant="elevated" className="profile-card relative overflow-hidden group" padding="lg">
-              <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="relative">
-                <h3 className="font-display text-display-sm text-text mb-2 group-hover:text-accent-blue transition-colors">Segurança da Conta</h3>
-                <p className="text-text-muted mb-4">Gerencie suas credenciais e acesso</p>
-                <div className="space-y-6">
-                  <div>
-                    <h4 className="font-medium text-text mb-4 group-hover:text-accent-blue transition-colors">Alterar Senha</h4>
-                    <div className="grid gap-4 md:grid-cols-3">
-                      <Input
-                        label="Senha Atual"
-                        type="password"
-                        autoComplete="current-password"
-                        disabled={isDemo || operation !== null}
-                        value={passwordData.current}
-                        onChange={e => setPasswordData(p => ({ ...p, current: e.target.value }))}
-                      />
-                      <Input
-                        label="Nova Senha"
-                        type="password"
-                        autoComplete="new-password"
-                        disabled={isDemo || operation !== null}
-                        value={passwordData.new}
-                        onChange={e => setPasswordData(p => ({ ...p, new: e.target.value }))}
-                      />
-                      <Input
-                        label="Confirmar Nova Senha"
-                        type="password"
-                        autoComplete="new-password"
-                        disabled={isDemo || operation !== null}
-                        value={passwordData.confirm}
-                        onChange={e => setPasswordData(p => ({ ...p, confirm: e.target.value }))}
-                      />
-                    </div>
-                    <Button onClick={handleChangePassword} loading={operation === 'password'} disabled={isDemo || !passwordData.current || !passwordData.new || !passwordData.confirm} className="group">
-                      <Lock className="w-4 h-4 mr-1 group-hover:scale-110 transition-transform" /> Alterar Senha
-                    </Button>
-                  </div>
-
-                  <Separator />
-
-                  <div>
-                    <h4 className="font-medium text-text mb-4 group-hover:text-accent-blue transition-colors">Autenticação de Dois Fatores (2FA)</h4>
-                    <div className="flex items-center justify-between p-4 bg-bg-soft rounded-radius-lg group">
-                      <div className="relative">
-                        <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Autenticação de Dois Fatores</h5>
-                        <p className="text-ui-sm text-text-muted">Adicione uma camada extra de segurança</p>
-                      </div>
-                      <Button variant="secondary" className="group"><Shield className="w-4 h-4 mr-1 group-hover:scale-110 transition-transform" /> Ativar 2FA</Button>
-                    </div>
-                  </div>
-
-                  <Separator />
-
-                  <div>
-                    <h4 className="font-medium text-text mb-4 group-hover:text-accent-blue transition-colors">Sessões Ativas</h4>
-                    <div className="space-y-3">
-                      {[
-                        { device: 'Chrome no Windows', location: 'São Paulo, BR', current: true, lastActive: 'Agora mesmo', icon: Monitor, color: 'text-blue-400', bg: 'bg-blue-500/10' },
-                        { device: 'Safari no iPhone', location: 'Rio de Janeiro, BR', current: false, lastActive: '2 horas atrás', icon: Smartphone, color: 'text-purple-400', bg: 'bg-purple-500/10' },
-                        { device: 'Chrome no Android', location: 'São Paulo, BR', current: false, lastActive: '1 dia atrás', icon: Smartphone, color: 'text-green-400', bg: 'bg-green-500/10' },
-                      ].map((session, i) => (
-                        <div key={i} className="flex items-center justify-between p-4 bg-bg-soft rounded-radius-lg group relative overflow-hidden">
-                          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                          <div className="relative flex items-center gap-4">
-                            <div className={cn('w-10 h-10 rounded-radius-lg flex items-center justify-center group-hover:scale-110 transition-transform', session.bg)}>
-                              <session.icon className={cn('w-5 h-5', session.color)} />
-                            </div>
-                            <div>
-                              <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">{session.device}</h5>
-                              <p className="text-ui-sm text-text-muted">{session.location} • {session.lastActive}</p>
-                            </div>
-                          </div>
-                          <div className="relative flex items-center gap-3">
-                            {session.current && <Badge variant="primary" className="text-ui-xs group-hover:scale-105 transition-transform">Atual</Badge>}
-                            {!session.current && (
-                              <Button variant="ghost" size="sm" onClick={() => console.log('Revogar')} className="group">
-                                <Trash2 className="w-4 h-4 mr-1 group-hover:scale-110 transition-transform" /> Revogar
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+          {medals.length > 0 && <Progress value={earned} max={medals.length} className="w-full sm:w-48" aria-label="Medalhas conquistadas" />}
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {medals.map(medal => (
+            <Card key={medal.id} padding="none" className={cn("space-y-2 p-4", medal.earned && "border-accent-blue/20 bg-gradient-to-br from-accent-blue/5 to-bg-card")}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-radius-md bg-amber-100 text-xl">{medal.icon}</span>
+                <Badge variant={medal.earned ? 'primary' : 'outline'}>{TIER_LABELS[medal.tier]}</Badge>
               </div>
+              <h3 className="font-semibold text-text">{medal.name}</h3>
+              <p className="text-sm text-text-muted">{medal.description}</p>
+              {medal.earned ? (
+                <p className="flex items-center gap-2 text-xs font-medium text-emerald-700"><CheckCircle className="h-4 w-4" aria-hidden="true" />{medal.date ? `Conquistada em ${medal.date}` : 'Conquistada'}</p>
+              ) : medal.target != null ? (
+                <div className="space-y-1">
+                  <Progress value={medal.progress ?? 0} max={medal.target} size="sm" aria-label={medal.name} />
+                  <p className="text-xs tabular-nums text-text-muted">{NUMBER.format(medal.progress ?? 0)} de {NUMBER.format(medal.target)}</p>
+                </div>
+              ) : <p className="text-xs text-text-muted">A conquistar</p>}
             </Card>
+          ))}
+        </div>
+      </TabPanel>
 
-            <Card variant="gradient-border" className="profile-card border-l-4 border-red-500 relative overflow-hidden group" padding="lg">
-              <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="relative">
-                <h3 className="font-display text-display-sm text-text mb-2 group-hover:text-accent-blue transition-colors">Zona de Perigo</h3>
-                <p className="text-text-muted mb-4">Ações irreversíveis</p>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between p-4 bg-red-500/10 border border-red-500/20 rounded-radius-lg group relative overflow-hidden">
-                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                    <div className="relative">
-                      <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Exportar Todos os Dados</h5>
-                      <p className="text-ui-sm text-text-muted">Baixe uma cópia completa do seu histórico</p>
-                    </div>
-                    <Button variant="ghost" onClick={() => console.log('Exportar')} className="group">
-                      <Download className="w-4 h-4 mr-1 group-hover:scale-110 transition-transform" /> Exportar
-                    </Button>
-                  </div>
-                  <div className="flex items-center justify-between p-4 bg-red-500/10 border border-red-500/20 rounded-radius-lg group relative overflow-hidden">
-                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                    <div className="relative">
-                      <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Excluir Conta Permanentemente</h5>
-                      <p className="text-ui-sm text-text-muted">Esta ação não pode ser desfeita. Todos os dados serão apagados.</p>
-                    </div>
-                    <Button variant="danger" onClick={() => setShowDeleteModal(true)} disabled={isDemo || operation !== null} className="group">
-                      <Trash2 className="w-4 h-4 mr-1 group-hover:scale-110 transition-transform" /> Excluir Conta
-                    </Button>
-                  </div>
-                </div>
+      <TabPanel id="conta-panel" aria-labelledby="conta-trigger" value="conta" activeValue={activeTab} className="space-y-4 motion-reduce:animate-none">
+        <Card padding="none" className="space-y-4 p-4 sm:p-5">
+          <h2 className="font-display text-xl font-semibold text-text">Alterar senha</h2>
+          {isDemo ? <p className="text-sm text-text-muted">Entre com sua conta para alterar a senha.</p> : (
+            <form className="grid gap-4 md:grid-cols-3" onSubmit={event => { event.preventDefault(); void handleChangePassword() }}>
+              <Input label="Senha atual" type="password" autoComplete="current-password" required disabled={operation !== null}
+                value={passwordData.current} onChange={event => setPasswordData(previous => ({ ...previous, current: event.target.value }))} />
+              <Input label="Nova senha" type="password" autoComplete="new-password" required disabled={operation !== null}
+                value={passwordData.new} onChange={event => setPasswordData(previous => ({ ...previous, new: event.target.value }))} />
+              <Input label="Confirmar nova senha" type="password" autoComplete="new-password" required disabled={operation !== null}
+                value={passwordData.confirm} onChange={event => setPasswordData(previous => ({ ...previous, confirm: event.target.value }))} />
+              <div className="md:col-span-3">
+                <Button type="submit" loading={operation === 'password'} disabled={operation !== null} className="min-h-11 !text-white"
+                  leftIcon={<Lock className="h-4 w-4" />}>Alterar senha</Button>
               </div>
-            </Card>
+            </form>
+          )}
+        </Card>
+
+        <Card padding="none" className="flex flex-wrap items-center justify-between gap-3 border-red-200 p-4 sm:p-5">
+          <div className="space-y-1">
+            <h2 className="font-display text-lg font-semibold text-text">Excluir conta</h2>
+            <p className="text-sm text-text-muted">A exclusão apaga a conta, o progresso e as redações.</p>
           </div>
-        </TabPanel>
+          <Button type="button" variant="danger" onClick={() => setShowDeleteModal(true)} disabled={isDemo || operation !== null}
+            className="min-h-11" leftIcon={<Trash2 className="h-4 w-4" />}>Excluir conta</Button>
+        </Card>
+      </TabPanel>
 
-        {/* Preferências Tab */}
-        <TabPanel value="preferencias" activeValue={activeTab}>
-          <div className="space-y-6">
-            <Card variant="elevated" className="profile-card relative overflow-hidden group" padding="lg">
-              <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="relative">
-                <h3 className="font-display text-display-sm text-text mb-2 group-hover:text-accent-blue transition-colors">Aparência</h3>
-                <div className="space-y-6">
-                  <div className="flex items-center gap-3 rounded-radius-lg border border-border bg-bg-soft p-4">
-                    <Sun className="h-5 w-5 text-accent-blue" aria-hidden="true" />
-                    <div>
-                      <p className="font-medium text-text">Tema claro NEON</p>
-                      <p className="text-sm text-text-muted">Aparência atual da plataforma.</p>
-                    </div>
-                  </div>
-
-                  <Separator />
-
-                  <div>
-                    <h4 className="font-medium text-text mb-4 group-hover:text-accent-blue transition-colors">Notificações</h4>
-                    <div className="space-y-4">
-                      {[
-                        { id: 'push', label: 'Notificações Push', desc: 'Receba lembretes no navegador', icon: Bell },
-                        { id: 'email', label: 'Relatório Semanal por Email', desc: 'Resumo de desempenho toda segunda', icon: Mail },
-                        { id: 'streak', label: 'Alerta de Streak em Risco', desc: 'Avisa quando sua ofensiva vai quebrar', icon: Flame },
-                        { id: 'review', label: 'Revisão Espaçada Vencida', desc: 'Notifica quando há itens para revisar', icon: RotateCcw },
-                        { id: 'mock', label: 'Simulados Agendados', desc: 'Lembrete 1 dia e 1 hora antes', icon: Calendar },
-                        { id: 'ranking', label: 'Mudanças no Ranking', desc: 'Notifica quando subir/descer posições', icon: Trophy },
-                      ].map(n => (
-                        <label key={n.id} className="flex items-center justify-between p-4 bg-bg-soft rounded-radius-lg group relative overflow-hidden">
-                          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                          <div className="relative flex items-center gap-4">
-                            <div className="w-10 h-10 rounded-radius-lg bg-accent-blue/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                              <n.icon className="w-5 h-5 text-accent-blue" />
-                            </div>
-                            <div>
-                              <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">{n.label}</h5>
-                              <p className="text-ui-sm text-text-muted">{n.desc}</p>
-                            </div>
-                          </div>
-                          <input
-                            type="checkbox"
-                            defaultChecked={['push', 'email', 'streak', 'review', 'mock'].includes(n.id)}
-                            className="w-5 h-5 rounded border-border text-accent-blue focus:ring-accent-blue group-hover:scale-110 transition-transform"
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-
-                  <Separator />
-
-                  <div>
-                    <h4 className="font-medium text-text mb-4 group-hover:text-accent-blue transition-colors">Privacidade & Dados</h4>
-                    <div className="space-y-4">
-                      <label className="flex items-center justify-between p-4 bg-bg-soft rounded-radius-lg group relative overflow-hidden">
-                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                        <div className="relative">
-                          <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Perfil Público</h5>
-                          <p className="text-ui-sm text-text-muted">Permite que outros vejam seu nível e medalhas</p>
-                        </div>
-                        <input type="checkbox" defaultChecked className="w-5 h-5 rounded border-border text-accent-blue focus:ring-accent-blue group-hover:scale-110 transition-transform" />
-                      </label>
-                      <label className="flex items-center justify-between p-4 bg-bg-soft rounded-radius-lg group relative overflow-hidden">
-                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                        <div className="relative">
-                          <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Aparecer no Ranking</h5>
-                          <p className="text-ui-sm text-text-muted">Seu nome e posição ficam visíveis para todos</p>
-                        </div>
-                        <input type="checkbox" defaultChecked className="w-5 h-5 rounded border-border text-accent-blue focus:ring-accent-blue group-hover:scale-110 transition-transform" />
-                      </label>
-                      <label className="flex items-center justify-between p-4 bg-bg-soft rounded-radius-lg group relative overflow-hidden">
-                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                        <div className="relative">
-                          <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Compartilhar Progresso com Amigos</h5>
-                          <p className="text-ui-sm text-text-muted">Amigos podem ver suas estatísticas</p>
-                        </div>
-                        <input type="checkbox" className="w-5 h-5 rounded border-border text-accent-blue focus:ring-accent-blue group-hover:scale-110 transition-transform" />
-                      </label>
-                      <label className="flex items-center justify-between p-4 bg-bg-soft rounded-radius-lg group relative overflow-hidden">
-                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                        <div className="relative">
-                          <h5 className="font-medium text-text group-hover:text-accent-blue transition-colors">Dados de Uso para Melhoria da IA</h5>
-                          <p className="text-ui-sm text-text-muted">Ajuda a melhorar as recomendações (anonimizado)</p>
-                        </div>
-                        <input type="checkbox" defaultChecked className="w-5 h-5 rounded border-border text-accent-blue focus:ring-accent-blue group-hover:scale-110 transition-transform" />
-                      </label>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </Card>
+      <TabPanel id="preferencias-panel" aria-labelledby="preferencias-trigger" value="preferencias" activeValue={activeTab} className="motion-reduce:animate-none">
+        <Card padding="none" className="space-y-3 p-4 sm:p-5">
+          <h2 className="font-display text-xl font-semibold text-text">Aparência</h2>
+          <div className="flex items-center gap-3 text-sm font-medium text-text">
+            <Sun className="h-5 w-5 text-accent-blue" aria-hidden="true" /> Tema claro NEON
           </div>
-        </TabPanel>
+        </Card>
+      </TabPanel>
 
-        {/* Dados Tab */}
-        <TabPanel value="dados" activeValue={activeTab}>
-          <div className="space-y-6">
-            <Card variant="elevated" className="profile-card relative overflow-hidden group" padding="lg">
-              <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-              <div className="relative">
-                <h3 className="font-display text-display-sm text-text mb-2 group-hover:text-accent-blue transition-colors">Exportar Seus Dados</h3>
-                <p className="text-text-muted mb-4">Baixe uma cópia completa do seu histórico na plataforma</p>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <Button variant="primary" className="col-span-1 md:col-span-3 group" onClick={() => console.log('Exportar tudo')}>
-                    <Download className="w-5 h-5 mr-2 group-hover:scale-110 transition-transform" /> Exportar Todos os Dados (JSON)
-                  </Button>
-                  <Button variant="secondary" className="group" onClick={() => console.log('Exportar CSV')}>
-                    <FileText className="w-4 h-4 mr-1 group-hover:scale-110 transition-transform" /> Histórico de Questões (CSV)
-                  </Button>
-                  <Button variant="secondary" className="group" onClick={() => console.log('Exportar PDF')}>
-                    <FileText className="w-4 h-4 mr-1 group-hover:scale-110 transition-transform" /> Relatório de Desempenho (PDF)
-                  </Button>
-                  <Button variant="secondary" className="group" onClick={() => console.log('Exportar Medalhas')}>
-                    <Award className="w-4 h-4 mr-1 group-hover:scale-110 transition-transform" /> Medalhas & Conquistas (JSON)
-                  </Button>
-                  <Button variant="secondary" className="group" onClick={() => console.log('Exportar Simulados')}>
-                    <Target className="w-4 h-4 mr-1 group-hover:scale-110 transition-transform" /> Simulados & Redações (PDF)
-                  </Button>
-                  <Button variant="secondary" className="group" onClick={() => console.log('Exportar Config')}>
-                    <Settings className="w-4 h-4 mr-1 group-hover:scale-110 transition-transform" /> Configurações & Preferências (JSON)
-                  </Button>
-                </div>
+      <TabPanel id="dados-panel" aria-labelledby="dados-trigger" value="dados" activeValue={activeTab} className="motion-reduce:animate-none">
+        <Card padding="none" className="space-y-2 p-4 sm:p-5">
+          <h2 className="font-display text-xl font-semibold text-text">Exportação de dados</h2>
+          <p className="text-sm text-text-muted">A exportação ainda está indisponível.</p>
+        </Card>
+      </TabPanel>
 
-                <Separator className="my-4" />
-
-                <div>
-                  <h4 className="font-medium text-text mb-4 group-hover:text-accent-blue transition-colors">O que está incluído</h4>
-                  <ul className="space-y-2 text-ui-sm text-text-muted">
-                    <li className="flex items-center gap-2 group"><CheckCircle className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" /> Perfil completo (nome, avatar, nível, XP)</li>
-                    <li className="flex items-center gap-2 group"><CheckCircle className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" /> Histórico completo de questões (tópico, dificuldade, tempo, acerto)</li>
-                    <li className="flex items-center gap-2 group"><CheckCircle className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" /> Simulados ENEM & SAT (respostas, tempos, notas TRI/SAT)</li>
-                    <li className="flex items-center gap-2 group"><CheckCircle className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" /> Redações (texto, competências, notas)</li>
-                    <li className="flex items-center gap-2 group"><CheckCircle className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" /> Medalhas, conquistas e histórico de ranking</li>
-                    <li className="flex items-center gap-2 group"><CheckCircle className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" /> Configurações, preferências e temas</li>
-                    <li className="flex items-center gap-2 group"><CheckCircle className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" /> Sessões de estudo, revisões e streaks</li>
-                  </ul>
-                </div>
-
-                <Separator />
-
-                <div>
-                  <h4 className="font-medium text-text mb-4 group-hover:text-accent-blue transition-colors">Formato & Privacidade</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Card variant="elevated" className="p-4 group relative overflow-hidden">
-                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                      <div className="relative">
-                        <h5 className="font-medium text-text mb-2 group-hover:text-accent-blue transition-colors">Formatos Disponíveis</h5>
-                        <ul className="space-y-1 text-ui-sm text-text-muted">
-                          <li className="group">JSON completo (estruturado, ideal para desenvolvedores) <CheckCircle className="w-3 h-3 text-emerald-500 ml-1 inline group-hover:scale-110 transition-transform" /></li>
-                          <li className="group">CSV para planilhas (Excel, Google Sheets) <CheckCircle className="w-3 h-3 text-emerald-500 ml-1 inline group-hover:scale-110 transition-transform" /></li>
-                          <li className="group">PDF para relatórios visuais <CheckCircle className="w-3 h-3 text-emerald-500 ml-1 inline group-hover:scale-110 transition-transform" /></li>
-                          <li className="group">ZIP com todos os formatos <CheckCircle className="w-3 h-3 text-emerald-500 ml-1 inline group-hover:scale-110 transition-transform" /></li>
-                        </ul>
-                      </div>
-                    </Card>
-                    <Card variant="elevated" className="p-4 group relative overflow-hidden">
-                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                      <div className="relative">
-                        <h5 className="font-medium text-text mb-2 group-hover:text-accent-blue transition-colors">Seus Direitos (LGPD)</h5>
-                        <ul className="space-y-1 text-ui-sm text-text-muted">
-                          <li className="group">✅ Acesso aos seus dados a qualquer momento <CheckCircle className="w-3 h-3 text-emerald-500 ml-1 inline group-hover:scale-110 transition-transform" /></li>
-                          <li className="group">✅ Portabilidade (exportar em formato padrão) <CheckCircle className="w-3 h-3 text-emerald-500 ml-1 inline group-hover:scale-110 transition-transform" /></li>
-                          <li className="group">✅ Retificação de dados incorretos <CheckCircle className="w-3 h-3 text-emerald-500 ml-1 inline group-hover:scale-110 transition-transform" /></li>
-                          <li className="group">✅ Exclusão completa (zona de perigo) <CheckCircle className="w-3 h-3 text-emerald-500 ml-1 inline group-hover:scale-110 transition-transform" /></li>
-                          <li className="group">✅ Revogação de consentimento <CheckCircle className="w-3 h-3 text-emerald-500 ml-1 inline group-hover:scale-110 transition-transform" /></li>
-                        </ul>
-                      </div>
-                    </Card>
-                  </div>
-                </div>
-              </div>
-            </Card>
-          </div>
-        </TabPanel>
-      </div>
-
-      {/* Delete Modal */}
       {showDeleteModal && (
         <Modal isOpen onClose={closeDeleteModal} title="Excluir conta permanentemente"
           description="A exclusão apaga sua conta, seu progresso e suas redações. Confirme com a senha atual."
@@ -871,33 +387,18 @@ export function Perfil() {
         </Modal>
       )}
 
-      {/* Avatar Upload Modal */}
       {showAvatarModal && (
-        <Modal
-          isOpen={true}
-          onClose={() => setShowAvatarModal(false)}
-          title="Escolha seu Avatar"
-          size="lg"
-        >
-          <div className="p-6">
-            <p className="text-text-muted mb-6">Clique em um emoji para selecionar</p>
-            <div className="grid grid-cols-8 gap-3 max-h-96 overflow-y-auto">
-              {AVATARS.map((avatar) => (
-                <button
-                  key={avatar}
-                  onClick={() => handleAvatarSelect(avatar)}
-                  className={cn(
-                    'w-14 h-14 rounded-radius-lg text-3xl flex items-center justify-center transition-all group relative overflow-hidden',
-                    formData.avatar === avatar
-                      ? 'border-2 border-accent-blue bg-accent-blue/10 scale-110 shadow-glow-blue'
-                      : 'bg-bg-soft border border-border hover:border-accent-blue/50 hover:scale-105'
-                  )}
-                >
-                  <div className="absolute inset-0 bg-gradient-to-br from-transparent via-current/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                  <span className="relative">{avatar}</span>
-                </button>
-              ))}
-            </div>
+        <Modal isOpen onClose={() => setShowAvatarModal(false)} title="Escolha seu avatar"
+          closeOnEscape={operation !== 'profile'} closeOnOverlayClick={operation !== 'profile'}>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+            {AVATARS.map(avatar => (
+              <button key={avatar} type="button" onClick={() => void handleAvatarSelect(avatar)} disabled={operation !== null}
+                aria-label={`Avatar ${avatar}`} aria-pressed={formData.avatar === avatar}
+                className={cn(
+                  'grid min-h-11 place-items-center rounded-radius-md border text-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue',
+                  formData.avatar === avatar ? 'border-accent-blue bg-[var(--accent-blue-light)]' : 'border-border bg-bg-soft hover:border-accent-blue',
+                )}>{avatar}</button>
+            ))}
           </div>
         </Modal>
       )}
