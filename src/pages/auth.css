@@ -1,0 +1,70 @@
+.auth-journey {
+  background: radial-gradient(ellipse at top right, #1a4280, transparent 65%), #0a0f1a;
+}
+
+.auth-orbit {
+  box-shadow: 0 0 0 30px rgb(77 163 255 / 9%), 0 0 0 60px rgb(77 163 255 / 5%);
+}
+
+.auth-panel {
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+}
+
+.auth-form .form-field > .relative > svg {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.auth-form input:not([type='checkbox']) {
+  border-color: var(--border-strong);
+}
+
+.auth-form input:not([type='checkbox']):focus {
+  border-color: var(--accent-blue);
+}
+
+.auth-form input[aria-invalid='true'] {
+  border-color: #dc2626;
+}
+
+.auth-form input[type='checkbox'] {
+  accent-color: var(--accent-blue);
+}
+
+.auth-password-toggle {
+  position: absolute;
+  inset: 0 4px 0 auto;
+  display: grid;
+  width: 44px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--text-muted);
+}
+
+.auth-password-toggle:hover {
+  color: var(--text);
+}
+
+.auth-page :is(a, button, input[type='checkbox']):focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+.auth-page .auth-submit {
+  color: #fff;
+  text-shadow: none;
+}
+
+.dark .auth-page .auth-submit {
+  color: #0a0f1a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-page *,
+  .auth-page *::before,
+  .auth-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

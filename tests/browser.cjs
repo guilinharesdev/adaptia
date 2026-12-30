@@ -118,6 +118,24 @@ async function main() {
     await call('Network.setBlockedURLs', { urls: blockedFonts })
     await go('/estudar')
     await onPage('/login')
+    await enabled('#email-login')
+    await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })
+    await wait("innerWidth === 390 && getComputedStyle(document.querySelector('.auth-journey')).display === 'none'")
+    assert.equal(await run('document.documentElement.scrollWidth'), 390)
+    await clickButton('Cadastrar')
+    await onPage('/register')
+    await enabled('#email-register')
+    await clickButton('Entrar')
+    await onPage('/login')
+    await enabled('#email-login')
+    await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
+    await wait("innerWidth === 1440 && getComputedStyle(document.querySelector('.auth-journey')).display === 'flex'")
+    assert.equal(await run("document.querySelector('.auth-panel').querySelectorAll('canvas').length"), 0)
+    if (process.env.ADAPTIA_AUTH_SCREENSHOT) {
+      const screenshot = await call('Page.captureScreenshot', { format: 'png' })
+      require('node:fs').writeFileSync(process.env.ADAPTIA_AUTH_SCREENSHOT, Buffer.from(screenshot.data, 'base64'))
+    }
+    await call('Emulation.clearDeviceMetricsOverride', {})
     const account = await fetch(base + '/api/register', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-AdaptIA-Request': '1' },
       body: JSON.stringify({ name: 'Conta de estudo', email, password }),
