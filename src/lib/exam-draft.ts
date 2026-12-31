@@ -1,4 +1,4 @@
-import type { EnemFormat } from './enem-format'
+import type { EnemFormat, EnemLanguage } from './enem-format'
 
 export type ExamMode = 'enem' | 'sat'
 
@@ -11,10 +11,14 @@ export interface ExamDraft {
   completedModules: number[]
   onBreak: boolean
   breakTime: number
+  satAdaptive?: boolean
+  enemLanguage?: EnemLanguage
+  deadline?: number
+  essayText?: string
   remaining: number
   elapsed: number
   finished: boolean
-  answers: Record<string, { answer: number | null; flagged: boolean }>
+  answers: Record<string, { answer: number | null; flagged: boolean; responseText?: string }>
 }
 
 function key(owner: string, mode: ExamMode, format?: EnemFormat) {

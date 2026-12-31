@@ -63,7 +63,7 @@ def verify_api(base):
         'sectionScores': {},
         'answers': [{
             'questionId': 'MAT-001', 'bank': 'mat', 'subject': 'mat', 'topic': 'Porcentagem',
-            'selected': 1, 'correct': False, 'difficulty': 2, 'options': 5,
+            'selected': 1, 'correct': False, 'difficulty': 2, 'options': 5, 'responseSeconds': 12,
         }],
     }
     assert request_api(base, '/api/study-sessions', 'POST', result)[0] == 401
@@ -108,6 +108,10 @@ def verify_api(base):
     assert medals['subject-mat']['progress'] == 1 and not medals['subject-mat']['earned']
     overview = request_api(base, '/api/state?overview=1', token=token)[1]['studyOverview']
     assert sum(overview['dailyQuestions'].values()) == 2
+    events = overview['learningEvents']
+    assert [event['sessionId'] for event in events] == [replay['id'], result['id']]
+    assert all(event['answer']['correct'] and event['answer']['responseSeconds'] == 12 for event in events)
+    assert request_api(base, '/api/state?overview=1', token=other_token)[1]['studyOverview']['learningEvents'] == []
     assert request_api(base, '/api/state?overview=1', token=other_token)[1]['studyOverview']['dailyQuestions'] == {}
     status, first_page = request_api(base, '/api/study-sessions?limit=1', token=token)
     assert status == 200 and first_page['nextCursor']

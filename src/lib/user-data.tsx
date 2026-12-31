@@ -1,3 +1,4 @@
+import { buildLearningProfiles, learningTopicKey, proficiency, type LearningProfile } from './adaptive-learning'
 import type { LastSimulado, User } from '../hooks/useAuth'
 import { SUBJECTS, MOCK_USER } from './utils'
 import type { RedacaoResultado } from './redacao-correcao'
@@ -397,6 +398,7 @@ export interface TopicPerformance {
   state: 'weak' | 'average' | 'strong'
   lastPracticed: string
   nextReview: string
+  learning?: LearningProfile
 }
 
 export interface ReviewItem {
@@ -410,6 +412,7 @@ export interface ReviewItem {
   accuracy: number
   attempts: number
   nextInterval: string
+  kind?: 'retention'
   priority: 'critical' | 'high' | 'medium' | 'low'
 }
 
@@ -836,15 +839,24 @@ function localStudyOverview(sessions: StudySession[]): StudyOverview {
   const latestExam = sessions.find(session => session.type === 'ENEM' || session.type === 'SAT')
   return { items, mistakes: [...latestAnswers.values()].filter(({ answer }) => !answer.correct),
     recent: sessions.map(summarizeSession), latestExam: latestExam ? summarizeSession(latestExam) : null,
+    learningEvents: sessions.filter(session => session.type === 'ESTUDO' || session.type === 'REVISÃO')
+      .slice(0, 200).flatMap(({ answers, id, date }) => answers.map((answer, order) => ({ answer, date, order, sessionId: id }))),
     count: sessions.length, seconds: sessions.reduce((total, session) => total + session.seconds, 0) }
 }
+
+const learningCache = new WeakMap<StudyOverview, { minute: number; profiles: Map<string, LearningProfile> }>()
 
 function recordedUserData(user: User, overview: StudyOverview) {
   const activity = overview.recent.map(formatStudyActivity)
   const topics = new Map<string, {
     subject: string; topic: string; date: string; responses: TriResponse[]; attempts: number; correct: number
   }>()
-  const topicKey = (answer: Pick<StudyAnswer, 'subject' | 'topic'>) => JSON.stringify([answer.subject, answer.topic])
+  const topicKey = (answer: Pick<StudyAnswer, 'subject' | 'topic'>) => learningTopicKey(answer.subject, answer.topic)
+  const now = Date.now()
+  const minute = Math.floor(now / 60_000)
+  const cached = learningCache.get(overview)
+  const profiles = cached?.minute === minute ? cached.profiles : buildLearningProfiles(overview.learningEvents ?? [], now)
+  if (cached?.minute !== minute) learningCache.set(overview, { minute, profiles })
   for (const answer of overview.items) {
     const key = topicKey(answer)
     const { subject, topic: name, date, attempts, correct } = answer
@@ -860,7 +872,8 @@ function recordedUserData(user: User, overview: StudyOverview) {
 
   const performanceByTopic = new Map<string, TopicPerformance>()
   for (const [key, { subject, topic, date, responses, attempts, correct }] of topics) {
-    const theta = Math.round((estimateTheta(responses) + 6) * 100 / 12) / 10
+    const learning = profiles.get(key)
+    const theta = learning ? proficiency(learning.theta) : Math.round((estimateTheta(responses) + 6) * 100 / 12) / 10
     performanceByTopic.set(key, {
       subject,
       topic,
@@ -868,10 +881,11 @@ function recordedUserData(user: User, overview: StudyOverview) {
       correct,
       attempts,
       accuracy: Math.round(correct / attempts * 100),
-      velocity: 0,
+      velocity: learning?.pace ?? 0,
+      learning,
       state: theta < 4 ? 'weak' : theta >= 6 ? 'strong' : 'average',
       lastPracticed: formatStudyDate(date),
-      nextReview: '',
+      nextReview: learning ? formatStudyDate(new Date(learning.nextReviewAt).toISOString()) : '',
     })
   }
 
@@ -895,6 +909,22 @@ function recordedUserData(user: User, overview: StudyOverview) {
       nextInterval: '',
       priority: overdue ? 'critical' : 'high',
     })
+  }
+
+  const queued = new Set(reviews.map(review => review.id))
+  for (const topic of performanceByTopic.values()) {
+    const due = [...(topic.learning?.recall.values() ?? [])]
+      .filter(item => item.correct && !queued.has(questionKey(item.question)))
+      .sort((a, b) => a.dueAt - b.dueAt).slice(0, 2)
+    for (const item of due) {
+      const date = formatStudyDate(new Date(item.dueAt).toISOString())
+      const ready = item.dueAt <= now
+      reviews.push({
+        id: questionKey(item.question), question: item.question, subject: topic.subject, topic: topic.topic,
+        dueDate: ready && date === today ? 'Hoje' : date, overdue: ready && date !== today, theta: topic.theta,
+        accuracy: topic.accuracy, attempts: topic.attempts, nextInterval: '', priority: 'medium', kind: 'retention',
+      })
+    }
   }
 
   const completedTests = overview.recent.filter(session => session.type === 'ENEM' || session.type === 'SAT')

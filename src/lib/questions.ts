@@ -2,10 +2,14 @@
  * NEON - Banco de Questões Tipado
  * Migrado do adaptia_antigo/adaptia.html
  * Contém: Matemática, Física, Química, Biologia, Linguagens, Humanas
- * + ENEM_MOCKS + SAT_MOCKS + Questões revisadas (Agentes 3 + 4)
+ * + SAT_MOCKS + Questões revisadas (Agentes 3 + 4)
  */
 
 import React from 'react';
+import { SAT_MATH_PRACTICE } from './sat-math-practice';
+import { SAT_NUMERIC_PRACTICE } from './sat-numeric';
+import { SAT_READING_PRACTICE } from './sat-reading-practice';
+import { STUDY_PILOT } from './questions-study-pilot';
 import {
   ESTUDAR_MAT_QUESTIONS,
   ESTUDAR_FIS_QUESTIONS,
@@ -30,6 +34,7 @@ export interface Question {
   text: string;
   options: string[];
   answer: number;
+  numericAnswer?: number;
   explanation: string;
   /** Parâmetros TRI do item (discriminação, dificuldade, acerto casual). */
   tri?: ItemParameters;
@@ -2810,27 +2815,25 @@ export const QUESTIONS_BANK: Record<SubjectId, SubjectData> = {
 
 // Helper functions
 export function getAllQuestions(): Question[] {
-  const all: Question[] = [];
-  Object.values(QUESTIONS_BANK).forEach(subject => {
-    Object.values(subject.topics).forEach(topic => {
-      all.push(...topic.questions);
-    });
-  });
-  return all;
+  return (Object.keys(QUESTIONS_BANK) as SubjectId[]).flatMap(getQuestionsBySubject);
 }
 
 export function getQuestionsBySubject(subjectId: SubjectId): Question[] {
   const subject = QUESTIONS_BANK[subjectId];
   if (!subject) return [];
-  const all: Question[] = [];
-  Object.values(subject.topics).forEach(topic => {
-    all.push(...topic.questions);
-  });
-  return all;
+  return [
+    ...Object.values(subject.topics).flatMap(topic => topic.questions),
+    ...STUDY_PILOT.filter(question => question.subject === subjectId),
+  ];
 }
 
 export function getQuestionsByTopic(subjectId: SubjectId, topicKey: string): Question[] {
-  return QUESTIONS_BANK[subjectId]?.topics[topicKey]?.questions || [];
+  const topic = QUESTIONS_BANK[subjectId]?.topics[topicKey];
+  if (!topic) return [];
+  return [
+    ...topic.questions,
+    ...STUDY_PILOT.filter(question => question.subject === subjectId && question.topic === topic.name),
+  ];
 }
 
 export async function loadQuestionBank(subject: SubjectId): Promise<Question[]> {
@@ -2844,61 +2847,11 @@ export async function loadQuestionBank(subject: SubjectId): Promise<Question[]> 
     topics.MT.questions = bank.ENEM_MT_QUESTIONS.map(withTri);
   } else if (subject === 'sat' && topics.RW1.questions.length === 0) {
     const bank = await import('./questions-sat-generated');
-    topics.RW1.questions = bank.SAT_RW_QUESTIONS.map(withTri);
-    topics.MA1.questions = bank.SAT_MATH_QUESTIONS.map(withTri);
+    topics.RW1.questions = [...bank.SAT_RW_QUESTIONS, ...SAT_READING_PRACTICE].map(withTri);
+    topics.MA1.questions = [...bank.SAT_MATH_QUESTIONS, ...SAT_MATH_PRACTICE, ...SAT_NUMERIC_PRACTICE].map(withTri);
   }
   return getQuestionsBySubject(subject);
 }
-
-// ENEM Mocks structure
-export interface ENEMMock {
-  mock: number;
-  title: string;
-  createdAt: string;
-  eixo: string;
-  breakMin: number;
-  timeMin: number;
-  redacao: {
-    tema: string;
-    textosBase: Array<{ tipo: string; texto: string; fonte: string }>;
-  };
-}
-
-export const ENEM_MOCKS: ENEMMock[] = [
-  {
-    mock: 1,
-    title: 'Simulado ENEM 1',
-    createdAt: '2026-12-03',
-    eixo: 'Água e sustentabilidade',
-    breakMin: 5,
-    timeMin: 20,
-    redacao: {
-      tema: 'Desafios do saneamento básico no Brasil',
-      textosBase: [
-        {
-          tipo: 'Dado estatístico',
-          texto: 'Segundo o Sistema Nacional de Informações sobre Saneamento (SNIS), cerca de 84% da população brasileira tem acesso à rede de abastecimento de água, mas apenas pouco mais de 60% conta com coleta de esgoto. Do esgoto coletado, apenas uma parte recebe tratamento antes de ser lançada nos rios. Os índices são ainda menores nas regiões Norte e Nordeste e na zona rural, onde a rede não chega ou chega de forma precária.',
-          fonte: 'SNIS — Sistema Nacional de Informações sobre Saneamento'
-        },
-        {
-          tipo: 'Trecho literário (cordel, fictício)',
-          texto: '"No reino que tem mais água\ndo mundo inteiro, olha lá:\ntem gente que nunca viu\numa torneira escorrer.\nO cano chega no asfalto,\nmas não chega na favela;\ne o esgoto, quando tem,\ndespeja no rio sem véu."',
-          fonte: 'Cordel fictício, estilo da literatura de cordel nordestina'
-        },
-        {
-          tipo: 'Dado de saúde pública',
-          texto: 'A Organização Mundial da Saúde (OMS) associa a falta de saneamento a doenças como diarreia, hepatite A, leptospirose e agravos de doenças de veiculação hídrica. No Brasil, internações por causas relacionadas ao saneamento inadequado incidem de forma desigual, sobretudo sobre crianças menores de cinco anos nas regiões mais pobres. Estudos do setor estimam que cada real investido em saneamento básico evitaria, em média, gastos futuros em saúde algumas vezes superiores ao valor investido.',
-          fonte: 'OMS e estudos setoriais (Trata Brasil / FGV)'
-        },
-        {
-          tipo: 'Norma legal',
-          texto: 'A Lei nº 14.026, de 15 de julho de 2020 — conhecida como Marco Legal do Saneamento Básico —, estabelece como meta a universalização dos serviços: até 31 de dezembro de 2033, 99% da população com água potável e 90% com coleta e tratamento de esgoto. A lei também define que as...',
-          fonte: 'Lei nº 14.026/2020 — Marco Legal do Saneamento'
-        }
-      ]
-    }
-  }
-];
 
 // SAT Mocks structure
 export interface SATMock {

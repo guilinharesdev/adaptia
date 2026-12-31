@@ -1,7 +1,7 @@
 // ============================================================================
 // NEON — Motor de Correção de Redação ENEM
 //
-// Implementa as 5 competências oficiais do ENEM (0 a 200 cada, total 0 a 1000),
+// Estima as 5 competências da matriz do ENEM (0 a 200 cada, total 0 a 1000),
 // regras eliminatórias (nota zero), heurísticas de correção e feedback
 // qualitativo por competência.
 //
@@ -189,13 +189,8 @@ const PALAVRAS_ESPANHOL = new Set([
 
 // Padrões de assinatura / identificação
 const ASSINATURA_PADROES = [
-  /atenciosamente/i,
-  /cordialmente/i,
-  /assinado por/i,
-  /assinatura:/i,
-  /atenciosamente,/i,
-  /cordialmente,/i,
-  /[\s,](joão|maria|pedro|ana|lucas|carlos|fernanda|juliana|rafael|bruna)[\s,.]/i,
+  /^\s*(?:assinatura:|assinado por:?)\s+[^\n]+$/im,
+  /^\s*(?:nome completo|cpf|rg)\s*:\s*[^\n]+$/im,
 ];
 
 // Elementos gráficos: sequências de símbolos não alfabéticos repetidos
@@ -227,7 +222,20 @@ function contarPalavras(texto: string): number {
 
 /** Conta linhas não vazias. */
 function contarLinhas(texto: string): number {
-  return texto.split('\n').filter((l) => l.trim().length > 0).length;
+  return texto.split(/\r?\n/).reduce((total, line) => {
+    const words = line.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return total;
+    let width = 0;
+    let lines = 1;
+    for (const word of words) {
+      if (width && width + 1 + word.length > 70) {
+        lines++;
+        width = 0;
+      }
+      width += width ? 1 + word.length : word.length;
+    }
+    return total + lines;
+  }, 0);
 }
 
 /** Detecta se há excesso de símbolos não alfabéticos (desenhos/cifras). */
@@ -246,17 +254,6 @@ function detectarAssinatura(texto: string): boolean {
   for (const padrao of ASSINATURA_PADROES) {
     if (padrao.test(texto)) return true;
   }
-  // Linha final com padrão "Nome, Cidade" ou apenas nome próprio isolado
-  const linhas = texto.split('\n').map((l) => l.trim()).filter((l) => l.length > 0);
-  const ultima = linhas[linhas.length - 1] || '';
-  // Última linha curta (até 40 chars), sem ponto final, com padrão de nome próprio
-  if (ultima.length > 0 && ultima.length <= 40 && !ultima.endsWith('.')) {
-    const palavrasUltima = ultima.split(/\s+/);
-    if (palavrasUltima.length >= 1 && palavrasUltima.length <= 6) {
-      const temNomeProprio = palavrasUltima.some((p) => /^[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ][a-záàâãéêíóôõúç]+$/.test(p));
-      if (temNomeProprio) return true;
-    }
-  }
   return false;
 }
 
@@ -268,8 +265,8 @@ function detectarLinguaEstrangeira(texto: string): boolean {
   for (const t of tokens) {
     if (PALAVRAS_INGLES.has(t) || PALAVRAS_ESPANHOL.has(t)) estrangeiras++;
   }
-  // Mais de 25% de palavras estrangeiras → considera língua estrangeira
-  return estrangeiras / tokens.length > 0.25;
+  const marcadores = tokens.filter(token => /^(the|and|with|this|these|they|have|were|which|that|should|for|los|las|una|quienes|también|aunque|pero|hacen|ellos|tienen|pueden|desde)$/.test(token));
+  return estrangeiras / tokens.length > 0.45 && marcadores.length / tokens.length > 0.15;
 }
 
 /** Extrai palavras-chave do tema (remove stop words). */
@@ -291,18 +288,11 @@ function sobreposicaoTema(tema: string, texto: string): number {
 
 /** Conta ocorrências de conectivos C4 no texto. */
 function contarConectivos(texto: string): { total: number; unicos: Set<string> } {
-  const lower = texto.toLowerCase();
-  const encontrados = new Set<string>();
-  let total = 0;
-  for (const c of CONECTIVOS_C4) {
-    const regex = new RegExp(c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-    const matches = lower.match(regex);
-    if (matches) {
-      total += matches.length;
-      encontrados.add(c);
-    }
-  }
-  return { total, unicos: encontrados };
+  const terms = [...new Set(CONECTIVOS_C4)].sort((a, b) => b.length - a.length)
+    .map(term => term.replace(/[^\p{L}\s]/gu, '')).filter(Boolean);
+  const pattern = new RegExp(`(?<![\\p{L}])(?:${terms.join('|')})(?![\\p{L}])`, 'giu');
+  const matches = texto.toLocaleLowerCase('pt-BR').match(pattern) ?? [];
+  return { total: matches.length, unicos: new Set(matches) };
 }
 
 /** Conta parágrafos (blocos separados por linha em branco). */
@@ -343,21 +333,17 @@ function avaliarC1(texto: string): { nota: number; feedback: string; detalhes: s
     detalhes.push('Texto sem pontuação final adequada.');
   }
 
-  // Pontuação interna (vírgulas/pontos) proporcional ao tamanho
-  const sinaisPontuacao = (texto.match(/[.,;:!?]/g) || []).length;
-  const taxaPontuacao = palavras > 0 ? sinaisPontuacao / palavras : 0;
-  if (taxaPontuacao < 0.05) {
-    nota -= 20;
-    detalhes.push('Pouca pontuação interna — dificulta a leitura e a respiração do texto.');
-  } else if (taxaPontuacao > 0.25) {
-    nota -= 10;
-    detalhes.push('Pontuação excessiva — pode indicar frases fragmentadas.');
-  }
-
-  // Espaçamento duplo / espaços no início de linha
-  if (/\s{2,}/.test(texto)) {
-    nota -= 10;
-    detalhes.push('Espaçamento duplo detectado — revisar digitação.');
+  const desvios = [
+    { regex: /\b(concerteza|derrepente|menas|poblema|previlégio|enchergar)\b/giu, label: 'Grafias a revisar' },
+    { regex: /\b(houveram\s+(?:problemas|casos)|fazem\s+\d+\s+anos)\b/giu, label: 'Concordância com verbo impessoal' },
+    { regex: /\b(a gente vamos|nós vai|nós tem)\b/giu, label: 'Concordância verbal' },
+  ];
+  for (const item of desvios) {
+    const occurrences = texto.match(item.regex) ?? [];
+    if (occurrences.length) {
+      nota -= 20 + Math.min(occurrences.length - 1, 3) * 10;
+      detalhes.push(`${item.label}: ${[...new Set(occurrences)].slice(0, 3).join(', ')}.`);
+    }
   }
 
   // Letras maiúsculas no início de frase (heurística simples)
@@ -378,13 +364,6 @@ function avaliarC1(texto: string): { nota: number; feedback: string; detalhes: s
     detalhes.push('Verificar uso de "aonde" vs "a onde" (regência verbal).');
   }
 
-  // Acrônimo/símbolos excessivos (não conta como erro de norma, mas sinaliza)
-  const simbolos = (texto.match(/[^\w\sáàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ]/g) || []).length;
-  if (simbolos > palavras * 0.1) {
-    nota -= 10;
-    detalhes.push('Muitos símbolos não alfabéticos — evitar desenhos/cifras na redação.');
-  }
-
   if (nota < 0) nota = 0;
   if (nota > 200) nota = 200;
 
@@ -396,30 +375,14 @@ function avaliarC1(texto: string): { nota: number; feedback: string; detalhes: s
 function avaliarC2(
   tema: string,
   texto: string,
-): { nota: number; feedback: string; fugaTema: boolean; detalhes: string[] } {
+): { nota: number; feedback: string; detalhes: string[] } {
   const detalhes: string[] = [];
   const sobreposicao = sobreposicaoTema(tema, texto);
-  const chaves = palavrasChaveTema(tema);
-
-  let fuga = false;
   let nota = 200;
 
-  // Regra: fuga total ao tema → C2 = 0 e redação anulada
-  if (sobreposicao < 0.15 && chaves.length > 0) {
-    fuga = true;
-    nota = 0;
-    detalhes.push('Fuga total ao tema: o texto não desenvolve o tema proposto.');
-    const feedback = gerarFeedbackC2(nota, detalhes, true);
-    return { nota: 0, feedback, fugaTema: true, detalhes };
-  }
-
-  // Penaliza sobreposição baixa (fuga parcial)
   if (sobreposicao < 0.4) {
-    nota -= 60;
-    detalhes.push('Baixa relação com o tema proposto — desenvolver mais o tema central.');
-  } else if (sobreposicao < 0.6) {
-    nota -= 30;
-    detalhes.push('Relação parcial com o tema — ampliar o desenvolvimento.');
+    nota = sobreposicao < 0.15 ? 80 : 120;
+    detalhes.push('Os indícios temáticos são limitados. Confira se a tese desenvolve o recorte completo da proposta. Sinônimos e relações implícitas exigem leitura humana.');
   }
 
   // Verifica se há tese / ponto de vista na introdução (primeiro parágrafo)
@@ -432,7 +395,7 @@ function avaliarC2(
   const temTese = indicadoresTese.some((i) => primeiroParagrafo.toLowerCase().includes(i));
   if (!temTese && texto.length > 200) {
     nota -= 25;
-    detalhes.push('Tese não explicitada no início — defender claramente um ponto de vista.');
+    detalhes.push('Confira se a introdução deixa claro o ponto de vista que será defendido.');
   }
 
   // Verifica se o texto trata de argumentos (não apenas descrição)
@@ -452,8 +415,8 @@ function avaliarC2(
   if (nota < 0) nota = 0;
   if (nota > 200) nota = 200;
 
-  const feedback = gerarFeedbackC2(nota, detalhes, false);
-  return { nota, feedback, fugaTema: false, detalhes };
+  const feedback = gerarFeedbackC2(nota, detalhes);
+  return { nota, feedback, detalhes };
 }
 
 /** C3 — Organização e coerência (0-200). */
@@ -463,19 +426,12 @@ function avaliarC3(texto: string, temaPalavras: string[]): { nota: number; feedb
 
   const paragrafos = contarParagrafos(texto);
 
-  // Número ideal de parágrafos: 3 a 5 (introdução, desenvolvimento 1-3, conclusão)
-  if (paragrafos < 3) {
-    nota -= 40;
-    detalhes.push(`Poucos parágrafos (${paragrafos}) — ideal: introdução, desenvolvimento e conclusão.`);
-  } else if (paragrafos > 6) {
-    nota -= 20;
-    detalhes.push(`Muitos parágrafos (${paragrafos}) — pode prejudicar a coesão.`);
-  }
+  if (paragrafos === 1) detalhes.push('Confira se tese, argumentos e conclusão são identificáveis no bloco de texto.');
 
   // Progressão temática
   if (!temProgressaoTematica(texto, temaPalavras)) {
-    nota -= 30;
-    detalhes.push('Progressão temática fraca — repetir ideias-chave entre parágrafos.');
+    nota -= 20;
+    detalhes.push('Confira se os argumentos avançam e sustentam a tese, mesmo quando o texto usa sinônimos.');
   }
 
   // Tamanho dos parágrafos (muito curtos ou muito longos)
@@ -490,8 +446,7 @@ function avaliarC3(texto: string, temaPalavras: string[]): { nota: number; feedb
   // Coesão: uso de pronomes de retomada (ele, isso, isto, aquilo, este, este)
   const retomadas = (texto.match(/\b(ele|ela|isso|isto|aquilo|este|esta|esses|essas|tais|tais)\b/gi) || []).length;
   if (retomadas < 2 && paragrafos > 1) {
-    nota -= 15;
-    detalhes.push('Poucas retomadas coesivas — usar pronomes/demonstrativos para ligar ideias.');
+    detalhes.push('Confira se retomadas e referências deixam claro a que cada ideia se refere.');
   }
 
   if (nota < 0) nota = 0;
@@ -558,75 +513,29 @@ function avaliarC5(texto: string): { nota: number; feedback: string; detalhes: s
   const detalhes: string[] = [];
   let nota = 200;
 
-  const lower = texto.toLowerCase();
+  const agent = /\b(?:governo|prefeituras?|municípios?|escolas?|ministério|secretarias?|equipes?|associações|empresas|instituições|universidades|comunidades|conselhos|organizações|bibliotecas|estado)\b/iu;
+  const action = /\b(?:(?:devem?|deveriam?|podem?|precisam?)\s+[\p{L}]+(?:ar|er|ir)|cabe\s+.{3,80}\s+[\p{L}]+(?:ar|er|ir)|propõe-se|recomenda-se)\b/iu;
+  const means = /\b(?:por meio de|por intermédio de|mediante|usando|utilizando|através de)\b/iu;
+  const purpose = /\b(?:a fim de|para que|com o objetivo de|de modo a|visando|para\s+[\p{L}]+(?:ar|er|ir))\b/iu;
+  const detail = /\b(?:por exemplo|tais como|em parceria com|especialmente|semanalmente|mensalmente|com prioridade para|sob responsabilidade de)\b/iu;
+  const proposals = texto.split(/\r?\n\s*\r?\n/).filter(block =>
+    action.test(block) && (agent.test(block) || /\b(?:cabe|propõe-se|recomenda-se|devem?|deveriam?)\b/iu.test(block)),
+  );
+  const evidence = proposals.map(block => [true, agent.test(block), means.test(block), purpose.test(block), detail.test(block)] as const);
+  const best = evidence.sort((a, b) => b.filter(Boolean).length - a.filter(Boolean).length)[0];
+  const count = best?.filter(Boolean).length ?? 0;
+  nota = count * 40;
 
-  // Componentes da proposta de intervenção: agente, ação, meio, efeito
-  const indicadoresAgente = [
-    'governo','estado','poder público','sociedade','cidadão','população',
-    'ministério','prefeitura','congresso','presidente','autoridade',
-    'empresa','instituicao','instituição','órgão','órgao',
-  ];
-  const indicadoresAcao = [
-    'deve','deveria','precisa','necessita','implementar','criar','criar',
-    'estabelecer','garantir','assegurar','promover','desenvolver','executar',
-    'realizar','adotar','tomar','fazer','viabilizar','assegurar',
-  ];
-  const indicadoresMeio = [
-    'por meio de','através de','através','via','por meio','com','usando',
-    'utilizando','por intermédio','por meio de leis','por programas',
-    'por campanhas','por meio de',
-  ];
-  const indicadoresEfeito = [
-    'para que','a fim de','com o objetivo de','visando','de modo que',
-    'resultando em','gerando','provocando','resultará', 'resultará em',
-    'melhorar','reduzir','eliminar','evitar','combater','superar',
-  ];
-
-  const temAgente = indicadoresAgente.some((a) => lower.includes(a));
-  const temAcao = indicadoresAcao.some((a) => lower.includes(a));
-  const temMeio = indicadoresMeio.some((m) => lower.includes(m));
-  const temEfeito = indicadoresEfeito.some((e) => lower.includes(e));
-
-  const componentes = [temAgente, temAcao, temMeio, temEfeito].filter(Boolean).length;
-
-  if (componentes === 0) {
-    nota -= 120;
-    detalhes.push('Proposta de intervenção ausente — apresentar agente, ação, meio e efeito.');
-  } else if (componentes === 1) {
-    nota -= 80;
-    detalhes.push('Proposta incompleta — faltam elementos (agente, ação, meio, efeito).');
-  } else if (componentes === 2) {
-    nota -= 45;
-    detalhes.push('Proposta parcialmente desenvolvida — detalhar meio e efeito.');
-  } else if (componentes === 3) {
-    nota -= 20;
-    detalhes.push('Proposta quase completa — detalhar melhor um dos elementos.');
+  const labels = ['ação', 'agente', 'meio', 'finalidade', 'detalhamento'];
+  if (!best) {
+    detalhes.push('Apresente uma ação concreta para enfrentar o problema discutido.');
+  } else {
+    detalhes.push(`Indícios na mesma proposta: ${labels.filter((_, index) => best[index]).join(', ')}.`);
+    const missing = labels.filter((_, index) => !best[index]);
+    if (missing.length) detalhes.push(`Explicite na mesma proposta: ${missing.join(', ')}.`);
   }
-
-  // Detalhamento: proposta em parágrafo próprio (conclusão)
-  const blocos = texto.split(/\n\s*\n/).filter((b) => b.trim().length > 0);
-  const ultimoParagrafo = blocos[blocos.length - 1] || '';
-  const ultimoTemIntervencao = indicadoresAcao.some((a) => ultimoParagrafo.toLowerCase().includes(a));
-  if (!ultimoTemIntervencao) {
-    nota -= 20;
-    detalhes.push('Proposta de intervenção não está na conclusão — dedicar o último parágrafo à proposta.');
-  }
-
-  // Respeito aos direitos humanos (sinalizar se houver conteúdo discriminatório — heurística simples)
-  const indicadoresDireitosHumanos = [
-    'direitos humanos','dignidade','igualdade','respeito','cidadania',
-    'inclusão','acesso','saúde','educação','trabalho','moradia',
-  ];
-  const respeitaDH = indicadoresDireitosHumanos.some((d) => lower.includes(d));
-  if (!respeitaDH && componentes > 0) {
-    nota -= 15;
-    detalhes.push('Vincular a proposta aos direitos humanos e à dignidade da pessoa.');
-  }
-
-  if (nota < 0) nota = 0;
-  if (nota > 200) nota = 200;
-
-  const feedback = gerarFeedbackC5(nota, detalhes, componentes);
+  detalhes.push('Revise a ligação da proposta com o tema e o respeito aos direitos humanos. Esses pontos exigem leitura contextual.');
+  const feedback = detalhes.join(' ');
   return { nota, feedback, detalhes };
 }
 
@@ -636,16 +545,15 @@ function avaliarC5(texto: string): { nota: number; feedback: string; detalhes: s
 
 function gerarFeedbackC1(nota: number, detalhes: string[]): string {
   if (nota === 0) return 'Anulada por regra eliminatória.';
-  if (nota >= 180) return 'Ótimo domínio da norma culta. Poucos ou nenhum erro de ortografia, acentuação e pontuação.';
+  if (nota >= 180) return 'Os padrões verificados apresentaram poucos sinais de desvio. Revise a adequação da linguagem e das construções ao contexto.';
   if (nota >= 150) return 'Bom domínio da norma culta, com pequenos deslizes pontuais de pontuação ou acentuação.';
   if (nota >= 100) return 'Domínio parcial da norma culta. Revisar ortografia, concordância e uso de maiúsculas.';
   if (nota >= 60) return 'Baixo domínio da norma culta. Muitos erros de pontuação e grafia prejudicam a leitura.';
   return 'Muito baixo domínio da norma culta. É necessário revisar fundamentos de gramática e ortografia.';
 }
 
-function gerarFeedbackC2(nota: number, detalhes: string[], fuga: boolean): string {
-  if (fuga) return 'Fuga total ao tema. A redação não desenvolve o tema proposto (nota zero nesta competência).';
-  if (nota >= 180) return 'Excelente compreensão da proposta. Tese clara, defesa consistente do ponto de vista e não foge ao tema.';
+function gerarFeedbackC2(nota: number, detalhes: string[]): string {
+  if (nota >= 180) return 'Há indícios de desenvolvimento do tema. Confira se a argumentação cobre o recorte completo e usa repertório pertinente.';
   if (nota >= 150) return 'Boa compreensão da proposta. Desenvolve o tema com tese definida, mas pode aprofundar os argumentos.';
   if (nota >= 100) return 'Compreensão parcial do tema. Tese pouco clara ou desenvolvimento superficial.';
   if (nota >= 60) return 'Baixa compreensão da proposta. O texto se afasta do tema ou não defende um ponto de vista.';
@@ -653,7 +561,7 @@ function gerarFeedbackC2(nota: number, detalhes: string[], fuga: boolean): strin
 }
 
 function gerarFeedbackC3(nota: number, detalhes: string[]): string {
-  if (nota >= 180) return 'Excelente organização e coerência. Parágrafos bem estruturados com progressão temática clara.';
+  if (nota >= 180) return 'Há indícios de articulação entre as partes. Confira se a sequência de argumentos sustenta a tese.';
   if (nota >= 150) return 'Boa organização. Parágrafos coerentes, com progressão temática adequada.';
   if (nota >= 100) return 'Organização parcial. Alguns parágrafos desalinhados ou progressão temática fraca.';
   if (nota >= 60) return 'Baixa organização. Falta de coesão entre parágrafos e progressão temática comprometida.';
@@ -661,191 +569,101 @@ function gerarFeedbackC3(nota: number, detalhes: string[]): string {
 }
 
 function gerarFeedbackC4(nota: number, detalhes: string[]): string {
-  if (nota >= 180) return 'Excelente uso de conectivos e marcadores de relação de sentido. Argumentação bem encadeada.';
+  if (nota >= 180) return 'Foram encontrados conectivos variados. Confira se cada um expressa a relação de sentido pretendida.';
   if (nota >= 150) return 'Bom uso de conectivos. Relações de sentido claras entre as ideias.';
   if (nota >= 100) return 'Uso parcial de conectivos. Algumas relações de sentido não estão bem marcadas.';
   if (nota >= 60) return 'Pouco uso de conectivos. A argumentação fica difícil de seguir.';
   return 'Muito pouco uso de conectivos discursivos. Falta de encadeamento argumentativo.';
 }
 
-function gerarFeedbackC5(nota: number, detalhes: string[], componentes: number): string {
-  if (nota === 0) return 'Anulada por regra eliminatória.';
-  if (nota >= 180) return 'Excelente proposta de intervenção. Contém agente, ação, meio/modo e efeito, detalhada e respeitando direitos humanos.';
-  if (nota >= 150) return 'Boa proposta de intervenção. Apresenta a maioria dos elementos, com bom detalhamento.';
-  if (nota >= 100) return 'Proposta parcial. Falta detalhamento de alguns elementos (agente, ação, meio ou efeito).';
-  if (nota >= 60) return 'Proposta fraca. Poucos elementos da intervenção presentes, sem detalhamento.';
-  return 'Proposta de intervenção ausente ou muito insuficiente.';
-}
-
 /* -------------------------------------------------------------------------- */
 /*  Função principal de correção                                              */
 /* -------------------------------------------------------------------------- */
+
+function separarCopia(texto: string, textosBase: string[]) {
+  const size = 8;
+  const sourceWindows = new Set<string>();
+  const tokenize = (input: string) => [...input.matchAll(/[\p{L}\p{N}]+/gu)];
+  for (const source of textosBase) {
+    const tokens = tokenize(source).map(word => word[0].toLocaleLowerCase('pt-BR'));
+    for (let i = 0; i <= tokens.length - size; i++) sourceWindows.add(tokens.slice(i, i + size).join(' '));
+  }
+  const tokens = tokenize(texto);
+  const words = tokens.map(word => word[0].toLocaleLowerCase('pt-BR'));
+  const copied = new Set<number>();
+  for (let i = 0; i <= words.length - size; i++) {
+    if (sourceWindows.has(words.slice(i, i + size).join(' '))) {
+      for (let j = i; j < i + size; j++) copied.add(j);
+    }
+  }
+  let index = 0;
+  const original = texto.replace(/[\p{L}\p{N}]+/gu, word => copied.has(index++) ? '' : word)
+    .split(/\r?\n/).map(line => /[\p{L}\p{N}]/u.test(line) ? line : '').join('\n');
+  return { original, copied: copied.size, proportion: words.length ? copied.size / words.length : 0 };
+}
+
+function faixa(nota: number) {
+  return Math.max(0, Math.min(200, Math.floor((nota + 19) / 40) * 40));
+}
 
 export function corrigirRedacao(
   texto: string,
   tema: string,
   textosBase: string[] = [],
 ): RedacaoResultado {
+  const { original, copied, proportion } = separarCopia(texto, textosBase);
   const palavras = contarPalavras(texto);
-  const linhas = contarLinhas(texto);
+  const linhas = contarLinhas(original);
   const elementosGraficos = detectarElementosGraficos(texto);
   const temAssinatura = detectarAssinatura(texto);
-  const linguaEstrangeira = detectarLinguaEstrangeira(texto);
-  const temaPalavras = palavrasChaveTema(tema);
-
-  // Inicializa resultado padrão
-  const resultado: RedacaoResultado = {
-    texto,
-    tema,
-    total: 0,
+  const result: RedacaoResultado = {
+    texto, tema, palavras, linhas, elementosGraficos, temAssinatura, fugaTema: false,
+    total: 0, anulado: false,
     competencias: { c1: 0, c2: 0, c3: 0, c4: 0, c5: 0 },
-    anulado: false,
-    feedback: {
-      c1: '',
-      c2: '',
-      c3: '',
-      c4: '',
-      c5: '',
-    },
-    palavras,
-    linhas,
-    elementosGraficos,
-    temAssinatura,
-    fugaTema: false,
+    feedback: { c1: '', c2: '', c3: '', c4: '', c5: '' },
   };
-
-  // =========================================================================
-  // REGRAS ELIMINATÓRIAS (avaliadas primeiro — ordem de prioridade)
-  // =========================================================================
-
-  // 1. Texto branco
-  if (!texto || texto.trim().length === 0) {
-    resultado.anulado = true;
-    resultado.motivoAnulacao = 'branco';
-    resultado.total = 0;
-    resultado.competencias = { c1: 0, c2: 0, c3: 0, c4: 0, c5: 0 };
-    resultado.feedback = {
-      c1: 'Anulada: texto em branco.',
-      c2: 'Anulada: texto em branco.',
-      c3: 'Anulada: texto em branco.',
-      c4: 'Anulada: texto em branco.',
-      c5: 'Anulada: texto em branco.',
-    };
-    return resultado;
+  let reason: RedacaoResultado['motivoAnulacao'];
+  let message = '';
+  if (!texto.trim()) {
+    reason = 'branco';
+    message = 'Texto em branco.';
+  } else if (linhas <= 7) {
+    reason = 'muito_curto';
+    message = `A estimativa digital encontrou ${linhas} linhas autorais. No ENEM, um texto com até 7 linhas próprias é insuficiente.${copied ? ' Foram descontados trechos coincidentes com os textos motivadores.' : ''}`;
+  } else if (temAssinatura) {
+    reason = 'identificacao';
+    message = 'Foi encontrado um padrão explícito de identificação pessoal no texto.';
+  } else if (detectarLinguaEstrangeira(original)) {
+    reason = 'lingua_estrangeira';
+    message = 'Há indícios fortes de uso predominante de língua estrangeira. Confirme esse ponto em uma revisão humana.';
+  }
+  if (reason) {
+    result.anulado = true;
+    result.motivoAnulacao = reason;
+    result.feedback = { c1: message, c2: message, c3: message, c4: message, c5: message };
+    return result;
   }
 
-  // 2. Muito curto (menos de ~50 palavras / menos de 7 linhas aproximadas)
-  if (palavras < 50 || linhas < 7) {
-    resultado.anulado = true;
-    resultado.motivoAnulacao = 'muito_curto';
-    resultado.total = 0;
-    resultado.competencias = { c1: 0, c2: 0, c3: 0, c4: 0, c5: 0 };
-    resultado.feedback = {
-      c1: `Anulada: texto muito curto (${palavras} palavras, ${linhas} linhas). Mínimo recomendado: ~7 linhas / 50 palavras.`,
-      c2: 'Anulada: texto muito curto para avaliar a compreensão do tema.',
-      c3: 'Anulada: texto muito curto para avaliar organização.',
-      c4: 'Anulada: texto muito curto para avaliar conectivos.',
-      c5: 'Anulada: texto muito curto para propor intervenção.',
-    };
-    return resultado;
-  }
-
-  // 3. Língua estrangeira (exceto quando exigido — no ENEM não é exigido)
-  if (linguaEstrangeira) {
-    resultado.anulado = true;
-    resultado.motivoAnulacao = 'lingua_estrangeira';
-    resultado.total = 0;
-    resultado.competencias = { c1: 0, c2: 0, c3: 0, c4: 0, c5: 0 };
-    resultado.feedback = {
-      c1: 'Anulada: uso de língua estrangeira não permitido na redação ENEM.',
-      c2: 'Anulada: uso de língua estrangeira.',
-      c3: 'Anulada: uso de língua estrangeira.',
-      c4: 'Anulada: uso de língua estrangeira.',
-      c5: 'Anulada: uso de língua estrangeira.',
-    };
-    return resultado;
-  }
-
-  // 4. Elementos gráficos (desenhos, símbolos, cifras excessivos)
-  if (elementosGraficos) {
-    resultado.anulado = true;
-    resultado.motivoAnulacao = 'elementos_graficos';
-    resultado.total = 0;
-    resultado.competencias = { c1: 0, c2: 0, c3: 0, c4: 0, c5: 0 };
-    resultado.feedback = {
-      c1: 'Anulada: presença de elementos gráficos / símbolos não alfabéticos.',
-      c2: 'Anulada: presença de elementos gráficos.',
-      c3: 'Anulada: presença de elementos gráficos.',
-      c4: 'Anulada: presença de elementos gráficos.',
-      c5: 'Anulada: presença de elementos gráficos.',
-    };
-    return resultado;
-  }
-
-  // 5. Identificação (assinatura, nome, dados pessoais)
-  if (temAssinatura) {
-    resultado.anulado = true;
-    resultado.motivoAnulacao = 'identificacao';
-    resultado.total = 0;
-    resultado.competencias = { c1: 0, c2: 0, c3: 0, c4: 0, c5: 0 };
-    resultado.feedback = {
-      c1: 'Anulada: identificação do candidato (assinatura/nome) não permitida.',
-      c2: 'Anulada: identificação do candidato.',
-      c3: 'Anulada: identificação do candidato.',
-      c4: 'Anulada: identificação do candidato.',
-      c5: 'Anulada: identificação do candidato.',
-    };
-    return resultado;
-  }
-
-  // =========================================================================
-  // AVALIAÇÃO DAS 5 COMPETÊNCIAS (somente se não anulada por regra acima)
-  // =========================================================================
-
-  // C2 primeiro (para detectar fuga total ao tema)
-  const c2 = avaliarC2(tema, texto);
-  const fugaTema = c2.fugaTema;
-
-  // Regra eliminatória: fuga total ao tema zera a redação inteira
-  if (fugaTema) {
-    resultado.anulado = true;
-    resultado.motivoAnulacao = 'fuga_tema';
-    resultado.fugaTema = true;
-    resultado.total = 0;
-    resultado.competencias = { c1: 0, c2: 0, c3: 0, c4: 0, c5: 0 };
-    resultado.feedback = {
-      c1: 'Redação anulada por fuga total ao tema (C2 = 0).',
-      c2: c2.feedback,
-      c3: 'Redação anulada por fuga total ao tema.',
-      c4: 'Redação anulada por fuga total ao tema.',
-      c5: 'Redação anulada por fuga total ao tema.',
-    };
-    return resultado;
-  }
-
-  // C1
-  const c1 = avaliarC1(texto);
-  // C3
-  const c3 = avaliarC3(texto, temaPalavras);
-  // C4
-  const c4 = avaliarC4(texto);
-  // C5
-  const c5 = avaliarC5(texto);
-
-  const total = c1.nota + c2.nota + c3.nota + c4.nota + c5.nota;
-
-  resultado.fugaTema = false;
-  resultado.competencias = { c1: c1.nota, c2: c2.nota, c3: c3.nota, c4: c4.nota, c5: c5.nota };
-  resultado.total = total;
-  resultado.feedback = {
-    c1: c1.feedback,
-    c2: c2.feedback,
-    c3: c3.feedback,
-    c4: c4.feedback,
+  const c1 = avaliarC1(original);
+  const c2 = avaliarC2(tema, original);
+  const c3 = avaliarC3(original, palavrasChaveTema(tema));
+  const c4 = avaliarC4(original);
+  const c5 = avaliarC5(original);
+  result.competencias = {
+    c1: faixa(c1.nota), c2: faixa(proportion >= 0.25 ? Math.min(80, c2.nota) : c2.nota),
+    c3: faixa(c3.nota), c4: faixa(c4.nota), c5: faixa(c5.nota),
+  };
+  result.total = Object.values(result.competencias).reduce((sum, score) => sum + score, 0);
+  const feedback = (assessment: { feedback: string; detalhes: string[] }) =>
+    assessment.detalhes.length ? assessment.detalhes.join(' ') : assessment.feedback;
+  result.feedback = {
+    c1: feedback(c1),
+    c2: [feedback(c2), copied ? 'Há trechos coincidentes com o material motivador. Desenvolva o argumento com redação própria.' : ''].filter(Boolean).join(' '),
+    c3: feedback(c3),
+    c4: feedback(c4),
     c5: c5.feedback,
   };
-
-  return resultado;
+  return result;
 }
 
 /* -------------------------------------------------------------------------- */

@@ -828,8 +828,33 @@ def get_study_overview(cursor, user_id):
         (user_id,),
     )
     latest = cursor.fetchone()
+    cursor.execute(
+        """
+        WITH recent_sessions AS (
+            SELECT session_id, completed_at, result FROM study_sessions
+             WHERE user_id = %s AND result->>'type' IN ('ESTUDO', 'REVISÃO')
+             ORDER BY completed_at DESC, session_id DESC LIMIT 200
+        ), ranked AS (
+            SELECT answer, completed_at, session_id, position,
+                   row_number() OVER (
+                       PARTITION BY answer->>'subject', answer->>'topic'
+                       ORDER BY completed_at DESC, session_id DESC, position DESC
+                   ) AS topic_position
+              FROM recent_sessions
+              CROSS JOIN LATERAL jsonb_array_elements(result->'answers') WITH ORDINALITY AS answers(answer, position)
+        )
+        SELECT answer, completed_at, session_id, position FROM ranked
+         WHERE topic_position <= 80
+         ORDER BY completed_at DESC, session_id DESC, position DESC LIMIT 2400
+        """,
+        (user_id,),
+    )
+    learning_events = [
+        {"answer": answer, "date": date.isoformat(), "sessionId": str(session_id), "order": position}
+        for answer, date, session_id, position in cursor
+    ]
     return {
-        "items": items, "mistakes": mistakes, "recent": recent,
+        "items": items, "mistakes": mistakes, "recent": recent, "learningEvents": learning_events,
         "latestExam": summarize_study_session(latest) if latest else None,
         "count": count, "seconds": int(seconds), "dailyQuestions": daily_questions,
     }
@@ -894,6 +919,12 @@ def valid_study_answer(answer):
         and type(answer.get("options")) is int and 2 <= answer["options"] <= 20
         and type(answer.get("selected")) is int and 0 <= answer["selected"] < answer["options"]
         and type(answer.get("correct")) is bool
+        and ("responseSeconds" not in answer or (
+            type(answer["responseSeconds"]) is int and 2 <= answer["responseSeconds"] <= 900
+        ))
+        and ("responseText" not in answer or (
+            isinstance(answer["responseText"], str) and len(answer["responseText"]) <= 24
+        ))
     )
 
 

@@ -84,8 +84,14 @@ async function main() {
     const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     for (let index = 0; index < ${count}; index++) {
       const choice = ${options}[0]
-      if (!choice) throw new Error('Questão ausente no item ' + (index + 1))
-      choice.click()
+      const numeric = document.querySelector('#sat-numeric-answer')
+      if (numeric) {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(numeric, '1')
+        numeric.dispatchEvent(new Event('input', { bubbles: true }))
+      } else {
+        if (!choice) throw new Error('Questão ausente no item ' + (index + 1))
+        choice.click()
+      }
       await paint()
       const label = index === ${count} - 1 ? ${JSON.stringify(endLabel)} : 'Próxima'
       const next = Array.from(document.querySelectorAll('button'))
@@ -183,6 +189,7 @@ async function main() {
     await onPage('/quiz')
     for (let i = 0; i < 10; i++) {
       await wait(`${options}.length > 0`)
+      if (i === 0) await new Promise(resolve => setTimeout(resolve, 2100))
       await run(`${options}[${i} % ${options}.length].click()`)
       if (i < 9) await clickButton('Próxima')
     }
@@ -206,6 +213,8 @@ async function main() {
     })
     assert.equal(saved.type, 'ESTUDO')
     assert.equal(saved.answers.length, 10)
+    assert.equal(new Set(saved.answers.map(answer => answer.questionId)).size, 10)
+    assert.ok(saved.answers[0].responseSeconds >= 2)
     const wrongIndex = saved.answers.findIndex(answer => !answer.correct)
     assert.ok(wrongIndex >= 0, 'O teste precisa de ao menos um erro')
     const wrong = saved.answers[wrongIndex]
@@ -214,6 +223,10 @@ async function main() {
     await onPage('/desempenho')
     await clickButton('Histórico')
     await wait("document.body.textContent.includes('Histórico de sessões') && document.body.textContent.includes('/10 acertos')")
+    await clickButton('Por tópico')
+    await wait("Boolean(Array.from(document.querySelectorAll('summary')).find(el => el.textContent === 'Estimativas de aprendizado'))")
+    await run("Array.from(document.querySelectorAll('summary')).find(el => el.textContent === 'Estimativas de aprendizado').click()")
+    await wait("document.querySelector('details[open]')?.textContent.includes('Faixa de proficiência')")
     await go('/ranking')
     await onPage('/ranking')
     await wait(`Boolean(document.querySelector('select option')) &&
@@ -250,7 +263,7 @@ async function main() {
     const reviewRow = `Array.from(document.querySelectorAll('span')).find(span => span.textContent === ${JSON.stringify(reviewText)})`
     await wait(`Boolean(${reviewRow})`)
     await run(`(() => {
-      const select = document.querySelector('section[aria-label="Filtros das questões erradas"] select');
+      const select = document.querySelector('section[aria-label="Filtros da fila de revisão"] select');
       select.value = ${JSON.stringify(wrong.subject)};
       select.dispatchEvent(new Event('change', { bubbles: true }));
     })()`)
@@ -365,7 +378,7 @@ async function main() {
     await call('Emulation.clearDeviceMetricsOverride', {})
     await clickButton('Iniciar ENEM Completo')
     await wait(`${options}.length > 0`)
-    assert.match(await run("document.querySelector('span.font-mono').textContent"), /^(300:00|299:\d\d)$/)
+    assert.match(await run("document.querySelector('span.font-mono').textContent"), /^(630:00|629:\d\d)$/)
     const firstEnem = await run("document.querySelector('.quiz-card h2').textContent")
     await run(`${options}[0].click()`)
     await clickButton('Próxima')
@@ -387,7 +400,6 @@ async function main() {
     await wait(`${options}.length > 0`)
     assert.notEqual(await run("document.querySelector('.quiz-card h2').textContent"), firstEnem)
     await answerMockBlock(180, 'Concluir sessão')
-    await clickButton('Escrever Redação')
     await wait("Boolean(document.querySelector('textarea'))")
     const essay = [
       'O acesso à água tratada é necessário para a saúde pública.',
@@ -399,7 +411,7 @@ async function main() {
       'Por fim, políticas de saneamento devem priorizar áreas vulneráveis.',
     ].join('\n')
     await field('textarea', essay)
-    await clickButton('Enviar Redação')
+    await clickButton('Entregar prova')
     await until(async () => {
       const response = await fetch(base + '/api/essays', { headers: { Cookie: 'adaptia_session=' + examToken } })
       return response.ok && (await response.json()).essays.some(entry => entry.result.texto === essay)

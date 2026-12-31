@@ -13,6 +13,8 @@ export interface StudyAnswer extends QuestionRef {
   options: number
   selected: number
   correct: boolean
+  responseText?: string
+  responseSeconds?: number
 }
 
 export interface StudySessionInput {
@@ -36,7 +38,15 @@ export interface StudySessionSummary extends Omit<StudySession, 'answers'> {
   correct: number
 }
 
+export interface LearningEvent {
+  answer: StudyAnswer
+  date: string
+  sessionId: string
+  order: number
+}
+
 export interface StudyOverview {
+  learningEvents?: LearningEvent[]
   dailyQuestions?: Record<string, number>
   items: Array<Pick<StudyAnswer, 'questionId' | 'subject' | 'topic' | 'difficulty' | 'options'> & {
     attempts: number

@@ -29,6 +29,7 @@ const entries = await Promise.all(banks.map(async bank => {
     const key = {
       subject: question.subject, topic: question.topic, difficulty: question.difficulty,
       options, answer: question.answer,
+      ...(question.numericAnswer !== undefined && { numericAnswer: question.numericAnswer }),
     }
     const variants = keys[question.id] ??= []
     if (!variants.some(variant => JSON.stringify(variant) === JSON.stringify(key))) variants.push(key)

@@ -6,14 +6,14 @@ import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { loadStudyHistory, useAuth } from '../hooks/useAuth'
 import { readExamDraft, type ExamMode } from '../lib/exam-draft'
-import { ENEM_AREA_NAMES, ENEM_FORMATS, QUESTIONS_PER_ENEM_AREA, enemDuration, type EnemFormat } from '../lib/enem-format'
+import { ENEM_AREA_NAMES, ENEM_FORMATS, QUESTIONS_PER_ENEM_AREA, enemDuration, type EnemFormat, type EnemLanguage } from '../lib/enem-format'
 import { MOCK_EXAM_EDITIONS, SAT_QUESTION_COUNT } from '../lib/mock-exams'
 import type { StudySessionSummary } from '../lib/study-progress'
 
 const EXAMS = {
   sat: {
     title: 'SAT Digital', start: 'Iniciar SAT Completo', count: SAT_QUESTION_COUNT, duration: '2 h 14 min',
-    description: 'Quatro módulos em sequência, com intervalo de 10 minutos antes de Matemática.',
+    description: 'O segundo módulo de cada seção se adapta ao desempenho no primeiro. Há um intervalo de 10 minutos antes de Matemática.',
     sections: [
       { title: 'Reading & Writing 1', detail: '27 questões · 32 min' },
       { title: 'Reading & Writing 2', detail: '27 questões · 32 min' },
@@ -76,8 +76,8 @@ function ExamHistory({ demoResults, onChooseExam }: {
                   <span className="ml-2 text-text-muted">{DATE_FORMAT.format(new Date(result.date))}</span>
                 </summary>
                 <div className="space-y-2 px-2 pb-2 pt-1 text-sm text-text-muted">
-                  <p>{result.correct}/{result.questions} acertos{result.scaleScore !== null
-                    ? ` · ${result.type === 'ENEM' ? 'TRI estimada' : 'Pontuação estimada'}: ${result.scaleScore}` : ''}</p>
+                  <p>{result.correct}/{result.questions} acertos{result.type === 'SAT' && result.scaleScore !== null
+                    ? ` · Pontuação estimada: ${result.scaleScore}` : ''}</p>
                   <ul className="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-4">
                     {Object.entries(result.sectionScores).map(([area, score]) => (
                       <li key={area}>{AREAS[area] ?? area}: <strong className="text-text">{score}</strong></li>
@@ -117,13 +117,21 @@ export function Simulados() {
   const [view, setView] = useState<View>('enem')
   const [editions, setEditions] = useState<Record<ExamMode, number>>({ enem: 0, sat: 0 })
   const [enemFormat, setEnemFormat] = useState<EnemFormat>('day1')
+  const [enemLanguage, setEnemLanguage] = useState<EnemLanguage>('ingles')
   const format = ENEM_FORMATS[enemFormat]
+  const includesLanguage = (format.areas as readonly string[]).includes('LC')
   const enem = {
     title: enemFormat === 'full' ? 'ENEM Completo' : `ENEM · ${format.label}`,
     start: enemFormat === 'full' ? 'Iniciar ENEM Completo' : `Iniciar ${format.label}`,
     count: format.areas.length * QUESTIONS_PER_ENEM_AREA,
     duration: enemDuration(format.minutes),
-    description: format.essay ? 'Redação opcional após as questões objetivas.' : 'Questões objetivas com estimativa de desempenho.',
+    description: enemFormat === 'full'
+      ? 'Treino contínuo de 180 questões e redação. O tempo soma os dois dias oficiais.'
+      : format.essay
+        ? '90 questões e redação no mesmo cronômetro.'
+        : format.areas.length === 1
+          ? 'Tempo sugerido pela NEON. O Inep estabelece o tempo por dia, sem cronômetro por área.'
+          : '90 questões de Ciências da Natureza e Matemática no mesmo cronômetro.',
     sections: format.areas.map(area => ({ title: ENEM_AREA_NAMES[area], detail: `${QUESTIONS_PER_ENEM_AREA} questões` })),
   }
   const owner = isDemo ? undefined : user?.id
@@ -137,7 +145,7 @@ export function Simulados() {
       !window.confirm('Começar um novo simulado e substituir o progresso salvo desta prova?')) return
     navigate('/quiz', { state: {
       mode, subject: mode, topics: [], count: mode === 'enem' ? enem.count : EXAMS.sat.count,
-      ...(mode === 'enem' && { enemFormat }),
+      ...(mode === 'enem' && { enemFormat, enemLanguage }),
       difficulty: 'mixed', simuladoIndex: edition, resumeExam,
     } })
   }
@@ -163,17 +171,29 @@ export function Simulados() {
       </div>
 
       {view === 'enem' && (
-        <label className="grid max-w-xs gap-1 text-sm font-medium text-text">
-          Formato ENEM
-          <select value={enemFormat} onChange={event => setEnemFormat(event.target.value as EnemFormat)}
-            className="min-h-12 rounded-radius-md border border-border-strong bg-bg-card px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue">
-            {(Object.keys(ENEM_FORMATS) as EnemFormat[]).map(key => (
-              <option key={key} value={key}>
-                {ENEM_FORMATS[key].label}{owner && readExamDraft(owner, 'enem', key) ? ' · progresso salvo' : ''}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="grid max-w-lg grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+          <label className="grid max-w-xs gap-1 text-sm font-medium text-text">
+            Formato ENEM
+            <select value={enemFormat} onChange={event => setEnemFormat(event.target.value as EnemFormat)}
+              className="min-h-12 rounded-radius-md border border-border-strong bg-bg-card px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue">
+              {(Object.keys(ENEM_FORMATS) as EnemFormat[]).map(key => (
+                <option key={key} value={key}>
+                  {ENEM_FORMATS[key].label}{owner && readExamDraft(owner, 'enem', key) ? ' · progresso salvo' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          {includesLanguage && (
+            <label className="grid gap-1 text-sm font-medium text-text">
+              Língua estrangeira
+              <select value={enemLanguage} onChange={event => setEnemLanguage(event.target.value === 'espanhol' ? 'espanhol' : 'ingles')}
+                className="min-h-12 rounded-radius-md border border-border-strong bg-bg-card px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue">
+                <option value="ingles">Inglês</option>
+                <option value="espanhol">Espanhol</option>
+              </select>
+            </label>
+          )}
+        </div>
       )}
 
       {view === 'history' ? <ExamHistory key={user?.id} demoResults={demoResults} onChooseExam={() => setView('enem')} /> :
@@ -186,7 +206,7 @@ export function Simulados() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Badge variant="outline"><BookOpen className="h-4 w-4" aria-hidden="true" />{exam.count} questões</Badge>
-                <Badge variant="outline"><Clock className="h-4 w-4" aria-hidden="true" />{exam.duration} de prova</Badge>
+                <Badge variant="outline"><Clock className="h-4 w-4" aria-hidden="true" />{exam.duration}{view === 'enem' && (enemFormat === 'full' || format.areas.length === 1) ? ' de treino' : ' de prova'}</Badge>
               </div>
               {draft && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-radius-lg border border-accent-blue/20 bg-bg-card p-3">

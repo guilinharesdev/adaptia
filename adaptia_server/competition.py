@@ -1,6 +1,8 @@
 """Server verification and competitive progress for completed study sessions."""
 
 import json
+import re
+from fractions import Fraction
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -46,6 +48,18 @@ def question_keys():
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def numeric_response(value):
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    if len(value) > 24 or not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+|[0-9]+/[0-9]+)", value):
+        return None
+    try:
+        return Fraction(value)
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
 def verify_answers(answers, session_type):
     keys = question_keys()
     expected_bank = {"ENEM": "enem", "SAT": "sat"}.get(session_type)
@@ -70,10 +84,22 @@ def verify_answers(answers, session_type):
         # duas variantes, a sessão fica no histórico particular sem pontuar.
         verified = verified and len(variants) == 1
         canonical = variants[0]
+        selected = answer["selected"]
+        correct = selected == canonical["answer"] if len(variants) == 1 else answer["correct"]
+        response = {}
+        if session_type in ("ESTUDO", "REVISÃO") and "responseSeconds" in answer:
+            response["responseSeconds"] = answer["responseSeconds"]
+        if "numericAnswer" in canonical:
+            typed = numeric_response(answer.get("responseText"))
+            if typed is None:
+                raise ValueError("Resposta numérica inválida.")
+            correct = abs(typed - Fraction(str(canonical["numericAnswer"]))) < Fraction(1, 10**9)
+            selected = int(correct)
+            response["responseText"] = answer["responseText"].strip()
         checked.append({
-            "bank": bank, "questionId": question_id, "selected": answer["selected"],
+            "bank": bank, "questionId": question_id, "selected": selected,
             **{field: canonical[field] for field in fields},
-            "correct": answer["selected"] == canonical["answer"] if len(variants) == 1 else answer["correct"],
+            "correct": correct, **response,
         })
     return checked, verified
 

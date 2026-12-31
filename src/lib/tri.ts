@@ -2,7 +2,7 @@
  * NEON — Teoria de Resposta ao Item (TRI / IRT)
  *
  * Implementa o modelo logístico de 3 parâmetros (3PL) usado para pontuação
- * adaptativa tanto no ENEM (Brasil) quanto no SAT Digital (College Board).
+ * estimada e adaptação de exercícios na NEON.
  *
  * ============================================================================
  * 1. MODELO 3PL
@@ -22,9 +22,9 @@
  * 2. ENEM — como o INEP usa TRI
  * ============================================================================
  * O INEP adota o modelo de 3 parâmetros (3PL) para calibrar itens e estimar a
- * proficiência (θ) dos candidatos. A escala de proficiência do ENEM vai de 0 a
- * 1000. O INEP não divulga os parâmetros item a item nem a transformação exata
- * θ → escala pública, então usamos estimativas razoáveis documentadas abaixo.
+ * proficiência (θ) dos candidatos. O Inep divulga parâmetros de algumas edições nos microdados.
+ * Sem um vínculo verificado entre item, caderno e parâmetros, a NEON usa
+ * uma escala de treino aproximada.
  *
  * Transformação adotada (estimativa): escala_ENEM = 500 + 100 × θ, limitada a [0, 1000].
  *   θ = 0   → 500   (médio)
@@ -282,11 +282,11 @@ function clampTheta(t: number): number {
 }
 
 // ---------------------------------------------------------------------------
-// Conversões θ → escala oficial
+// Conversões aproximadas para as escalas de treino
 // ---------------------------------------------------------------------------
 
 /**
- * Converte θ para a escala de proficiência ENEM (0 a 1000).
+ * Converte θ para a escala de treino da NEON para o ENEM.
  * Estimativa: ENEM = 500 + 100 × θ, limitada a [0, 1000].
  */
 export function thetaToEnemScale(theta: number): number {

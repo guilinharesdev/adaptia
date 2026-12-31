@@ -50,14 +50,9 @@ export function Estudar() {
 
   const handleStartSession = () => {
     const mode = activeMode
-    let topics = selectedTopics
-    if (mode === 'adaptive' && topics.length === 0) {
-      // Modo adaptativo sem tópicos escolhidos: foca nos mais fracos (θ mais baixo),
-      // ou seja, onde há maior ganho esperado com prática direcionada.
-      const sorted = subjectWeakTopics.filter(topic => subjectTopics.includes(topic.topic)).sort((a, b) => a.theta - b.theta)
-      topics = sorted.slice(0, 3).map(w => w.topic)
-      if (topics.length === 0) topics = subjectTopics
-    }
+    const ranked = [...subjectWeakTopics].filter(topic => subjectTopics.includes(topic.topic)).sort((a, b) => a.theta - b.theta)
+    const focused = mode === 'weakness' ? ranked.slice(0, 1) : mode === 'review' ? ranked.slice(0, 3) : []
+    const topics = selectedTopics.length ? selectedTopics : focused.map(topic => topic.topic)
     navigate('/quiz', { state: { mode, subject: activeSubject, topics, count: questionCount, difficulty } })
   }
 

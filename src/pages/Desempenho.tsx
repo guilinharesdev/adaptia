@@ -1,3 +1,4 @@
+import { proficiency } from '../lib/adaptive-learning'
 import { useState, useEffect, useId } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth, type EssayRecord } from '../hooks/useAuth'
@@ -6,7 +7,6 @@ import { getUserData, getSubjectIcon, getSubjectName } from '../lib/user-data'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Badge } from '../components/ui/Badge'
-import { Progress } from '../components/ui/Progress'
 import { Tabs, TabPanel } from '../components/ui/Tabs'
 import { cn, iconTint } from '../lib/utils'
 import { AlertCircle, ArrowRight, BarChart3, Clock, Target, Timer } from 'lucide-react'
@@ -170,19 +170,16 @@ export function Desempenho() {
                   <Badge variant="default" className="mb-2">
                     {lastSimulado.type} · {new Date(lastSimulado.date).toLocaleDateString('pt-BR')}
                   </Badge>
-                  <h3 className="font-display text-xl font-semibold text-text mb-1 break-words">{lastSimulado.type === 'ENEM' ? 'TRI estimada' : 'Pontuação estimada'}</h3>
+                  <h3 className="font-display text-xl font-semibold text-text mb-1 break-words">{lastSimulado.type === 'ENEM' ? 'TRI estimada por área' : 'Pontuação SAT estimada'}</h3>
                   <p className="text-text-muted text-ui-sm">
                     Resultado do último simulado
                   </p>
                 </div>
-                <div className="text-right">
-                  <div className="font-display text-3xl font-semibold text-text">
-                    {lastSimulado.scaleScore !== null ? lastSimulado.scaleScore : '—'}
-                  </div>
-                  <div className="text-ui-xs text-text-muted">
-                    {lastSimulado.type === 'ENEM' ? '0–1000' : '200–800 por seção'}
-                  </div>
-                </div>
+                {lastSimulado.type === 'SAT' && lastSimulado.scaleScore !== null && (
+                  <p className="text-right font-display text-2xl font-semibold text-accent-blue">
+                    {lastSimulado.scaleScore} <span className="text-sm font-medium text-text-muted">de 1600</span>
+                  </p>
+                )}
               </div>
               <div className="space-y-3">
                 <div className="flex items-center justify-between p-3 bg-bg-soft rounded-radius-lg">
@@ -191,7 +188,7 @@ export function Desempenho() {
                 </div>
                 {Object.entries(lastSimulado.sectionScores).length > 0 && (
                   <div className="space-y-2">
-                    <p className="text-ui-xs text-text-muted">Por seção</p>
+                    <p className="text-ui-xs text-text-muted">{lastSimulado.type === 'ENEM' ? 'Por área' : 'Por seção'}</p>
                     {Object.entries(lastSimulado.sectionScores).map(([secao, valor]) => (
                       <div key={secao} className="flex items-center justify-between text-ui-sm">
                         <span className="text-text-muted">{({ RW: 'Leitura e Escrita', MA: 'Matemática', LC: 'Linguagens', CH: 'Humanas', CN: 'Natureza', MT: 'Matemática' } as Record<string, string>)[secao] ?? secao}</span>
@@ -200,19 +197,7 @@ export function Desempenho() {
                     ))}
                   </div>
                 )}
-                <Progress
-                  value={
-                    lastSimulado.scaleScore !== null
-                      ? lastSimulado.type === 'ENEM'
-                        ? lastSimulado.scaleScore / 10
-                        : (lastSimulado.scaleScore / (800 * Math.max(1, Object.keys(lastSimulado.sectionScores).length))) * 100
-                      : 0
-                  }
-                  max={100}
-                  size="md"
-                  variant="primary"
-                  className="mt-4"
-                />
+
               </div>
             </div>
           </Card>
@@ -246,10 +231,10 @@ export function Desempenho() {
                     {ultimaRedacao.anulado ? 'Anulada' : 'Corrigida'}
                   </Badge>
                   <h3 className="font-display text-xl font-semibold text-text mb-1 break-words">
-                    Redação ENEM — {ultimaRedacao.tema}
+                    Correção estimada · {ultimaRedacao.tema}
                   </h3>
                   <p className="text-text-muted text-ui-sm">
-                    {ultimaRedacao.palavras} palavras • {ultimaRedacao.linhas} linhas
+                    {ultimaRedacao.palavras} palavras · {ultimaRedacao.linhas} linhas estimadas
                   </p>
                 </div>
                 <div className="text-right">
@@ -311,7 +296,7 @@ export function Desempenho() {
       <TabPanel id="topics-panel" aria-labelledby="topics-trigger" value="topics" activeValue={activeTab} className="motion-reduce:animate-none">
         <Card padding="none" className="p-4 sm:p-5">
           <h2 className="font-display text-xl font-semibold text-text">Todos os tópicos</h2>
-          <p className="mt-1 text-sm text-text-muted">Ordenados da menor para a maior proficiência.</p>
+          <p className="mt-1 text-sm text-text-muted">Abra um tópico para acompanhar retenção, esquecimento e ritmo de aprendizado.</p>
           {topicPerformance.length ? (
             <ul className="mt-3 divide-y divide-border">
               {[...topicPerformance].sort((a, b) => a.theta - b.theta).map(topic => (
@@ -327,6 +312,33 @@ export function Desempenho() {
                       {topic.state === 'strong' ? 'Forte' : topic.state === 'weak' ? 'Prioridade' : 'Em progresso'}
                     </Badge>
                   </div>
+                  {topic.learning && (
+                    <details className="rounded-radius-md bg-bg-soft px-3 py-2 sm:col-span-2">
+                      <summary className="cursor-pointer text-xs font-semibold text-accent-blue">Estimativas de aprendizado</summary>
+                      <dl className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+                        <div><dt className="text-text-muted">Faixa de proficiência</dt><dd className="font-semibold text-text">
+                          {NUMBER.format(Number(proficiency(topic.learning.theta - 1.28 * topic.learning.deviation).toFixed(1)))} a {NUMBER.format(Number(proficiency(topic.learning.theta + 1.28 * topic.learning.deviation).toFixed(1)))}/10
+                          <span className="block font-normal text-text-muted">{topic.learning.observations} questões distintas no histórico recente</span>
+                        </dd></div>
+                        <div><dt className="text-text-muted">Retenção estimada dos acertos</dt><dd className="font-semibold text-text">
+                          {topic.learning.retention === null ? 'Ainda sem acertos' : `${Math.round(topic.learning.retention * 100)}%`}
+                        </dd></div>
+                        <div><dt className="text-text-muted">Esquecimento estimado após 1 dia</dt><dd className="font-semibold text-text">
+                          {topic.learning.delayedChecks < 3 ? 'Medindo' : `${Math.round(topic.learning.dailyForgetting * 100)}%`}
+                          <span className="block font-normal text-text-muted">{topic.learning.delayedChecks} retomadas após pelo menos 1 dia</span>
+                        </dd></div>
+                        <div><dt className="text-text-muted">Ritmo de aprendizado estimado</dt><dd className="font-semibold text-text">
+                          {topic.learning.pace === null ? 'Medindo' : `${topic.learning.pace > 0 ? '+' : ''}${NUMBER.format(Number(topic.learning.pace.toFixed(1)))} pts por 10 questões`}
+                        </dd></div>
+                        <div><dt className="text-text-muted">Tempo mediano de resposta</dt><dd className="font-semibold text-text">
+                          {topic.learning.medianSeconds === null ? 'Medindo' : `${NUMBER.format(topic.learning.medianSeconds)} s`}
+                        </dd></div>
+                        <div><dt className="text-text-muted">Próxima revisão</dt><dd className="font-semibold text-text">
+                          {topic.learning.nextReviewAt <= Date.now() ? 'Disponível' : topic.nextReview}
+                        </dd></div>
+                      </dl>
+                    </details>
+                  )}
                 </li>
               ))}
             </ul>

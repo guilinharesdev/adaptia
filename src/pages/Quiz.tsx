@@ -1,18 +1,20 @@
 "use client";
 
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
-import { gsap } from 'gsap'
+import { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { makeStudySessionId, type QuestionRef, type StudySessionInput } from '../lib/study-progress'
-import { ENEM_FORMATS, type EnemFormat } from '../lib/enem-format'
+import { makeStudySessionId, questionKey, type QuestionRef, type StudySessionInput } from '../lib/study-progress'
+import { ENEM_ESSAY_PROMPTS } from '../lib/enem-essay-prompts'
+import { ENEM_AREA_NAMES, ENEM_FORMATS, type EnemFormat, type EnemLanguage } from '../lib/enem-format'
 import { clearExamDraft, readExamDraft, writeExamDraft } from '../lib/exam-draft'
+import { parseSatNumber } from '../lib/sat-numeric'
+import { scoreMockExam, isSatPretest, satRoute } from '../lib/exam-scoring'
 import { getEnemMock, getSatMockModule, SAT_MODULE_ORDER } from '../lib/mock-exams'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Badge } from '../components/ui/Badge'
 import { Progress } from '../components/ui/Progress'
-import { CheckCircle, Clock, X, ArrowRight, RotateCcw, HelpCircle, Star, Edit3, Send, ChevronLeft, ChevronRight, Flag, Timer } from 'lucide-react'
+import { CheckCircle, Clock, X, ArrowRight, RotateCcw, ChevronDown, Star, Edit3, Send, ChevronLeft, ChevronRight, Flag, Timer } from 'lucide-react'
 import { cn } from '../lib/utils'
 import {
   Question,
@@ -20,20 +22,11 @@ import {
   getQuestionsByTopic,
   loadQuestionBank,
   SubjectId,
-  ENEM_MOCKS,
-  getTriParameters,
 } from '../lib/questions'
 import { corrigirRedacao, type RedacaoResultado } from '../lib/redacao-correcao'
-import {
-  ItemParameters,
-  TriResponse,
-  itemInformation,
-  estimateTheta,
-  thetaToEnemScale,
-  thetaToSatScale,
-} from '../lib/tri'
+import { buildLearningProfiles, selectAdaptiveQuestion } from '../lib/adaptive-learning'
 
-gsap.registerPlugin()
+const EXAM_SCORE_LABELS: Record<string, string> = { ...ENEM_AREA_NAMES, RW: 'Reading & Writing', MA: 'Math' }
 
 interface QuizState {
   mode: string
@@ -45,6 +38,7 @@ interface QuizState {
   simuladoIndex?: number  // Índice do simulado (0-9 para SAT/ENEM)
   resumeExam?: boolean
   enemFormat?: EnemFormat
+  enemLanguage?: EnemLanguage
 }
 
 interface QuizQuestion extends Question {
@@ -53,6 +47,13 @@ interface QuizQuestion extends Question {
   userAnswer: number | null
   flagged: boolean
   passage?: string | null
+  pretest?: boolean
+  responseText?: string
+  responseSeconds?: number
+}
+
+function toCandidate(question: QuizQuestion) {
+  return { ...question, questionId: question.id }
 }
 
 export function Quiz() {
@@ -70,6 +71,10 @@ export function Quiz() {
   const canWriteEssay = examMode === 'enem' && ENEM_FORMATS[enemFormat].essay
   const owner = !isDemo ? user?.id : undefined
   const examSessionId = useRef<string | null>(null)
+  const questionHeading = useRef<HTMLHeadingElement>(null)
+  const enemDeadline = useRef<number | null>(null)
+  const legacySatDraft = useRef(false)
+  const enemLanguage = useRef<EnemLanguage | undefined>(undefined)
 
   // Estados
   const [questions, setQuestions] = useState<QuizQuestion[]>([])
@@ -88,6 +93,7 @@ export function Quiz() {
   const [quizCompleted, setQuizCompleted] = useState(false)
   const [showEssay, setShowEssay] = useState(false)
   const [essayText, setEssayText] = useState('')
+  const [essayFromFinish, setEssayFromFinish] = useState(false)
   const [redacaoResultado, setRedacaoResultado] = useState<RedacaoResultado | null>(null)
   const [essaySaving, setEssaySaving] = useState(false)
   const [essayError, setEssayError] = useState('')
@@ -106,46 +112,27 @@ export function Quiz() {
 
   // --- TRI / IRT ---------------------------------------------------------
   const isAdaptive = quizState?.mode === 'adaptive'
-  const [adaptivePool, setAdaptivePool] = useState<QuizQuestion[]>([])
+  const [adaptivePool, setAdaptivePool] = useState<ReturnType<typeof toCandidate>[]>([])
   const [askedIds, setAskedIds] = useState<Set<string>>(new Set())
 
   const resultQuestions = useMemo(() => [...previousQuestions, ...questions], [previousQuestions, questions])
 
-  const getAreaKey = useCallback((q: Question): string => {
-    const parts = q.id.split('-')
-    if (parts.length >= 2) {
-      const second = parts[1]
-      if (['LC', 'CH', 'CN', 'MT', 'RW', 'MA'].includes(second)) return second
+  const profile = useRef(buildLearningProfiles([]))
+  const activeTime = useRef({ elapsed: 0, started: 0 })
+  const activeQuestionId = questions[currentQuestionIndex]?.id
+  useEffect(() => {
+    if (!activeQuestionId || isSimulado || quizCompleted) return
+    const clock = { elapsed: 0, started: 0 }
+    const sync = () => {
+      const now = performance.now()
+      if (clock.started) clock.elapsed += now - clock.started
+      clock.started = document.hidden ? 0 : now
     }
-    return q.topic
-  }, [])
-
-  const computeTheta = (items: QuizQuestion[]): number => {
-    const responses: TriResponse[] = items.filter(q => q.userAnswer !== null).map(q => ({
-      item: q.tri ?? getTriParameters(q),
-      correct: q.userAnswer === q.answer,
-    }))
-    return estimateTheta(responses)
-  }
-
-  const pickNextAdaptiveQuestion = useCallback(
-    (theta: number): QuizQuestion | null => {
-      const remaining = adaptivePool.filter(q => !askedIds.has(q.id))
-      if (remaining.length === 0) return null
-      let best: QuizQuestion | null = null
-      let bestScore = -Infinity
-      for (const q of remaining) {
-        const item = q.tri ?? getTriParameters(q)
-        const score = itemInformation(theta, item)
-        if (score > bestScore) {
-          bestScore = score
-          best = q
-        }
-      }
-      return best
-    },
-    [adaptivePool, askedIds]
-  )
+    activeTime.current = clock
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
+  }, [activeQuestionId, isSimulado, quizCompleted])
 
   // Tempos oficiais do SAT Digital (em segundos)
   const SAT_MODULE_TIMES: Record<string, number> = {
@@ -160,9 +147,13 @@ export function Quiz() {
   // Tempo por questão (opcional - se o usuário quiser responder dentro de um tempo limite por questão)
   const QUESTION_TIME_LIMIT = 0 // 0 = sem limite por questão, usa o tempo do módulo
 
-  const getSatModule = (module: number, edition: number): QuizQuestion[] => {
-    return getSatMockModule(edition, module)
-      .map((question, orderIndex) => ({ ...question, bank: 'sat', orderIndex, userAnswer: null, flagged: false }))
+  const getSatModule = (module: number, edition: number, previous: QuizQuestion[] = []): QuizQuestion[] => {
+    const route = legacySatDraft.current ? 'legacy' : module % 2 ? satRoute(previous) : 'base'
+    return getSatMockModule(edition, module, route)
+      .map((question, orderIndex) => ({
+        ...question, bank: 'sat', orderIndex, userAnswer: null, flagged: false,
+        pretest: !legacySatDraft.current && isSatPretest(orderIndex),
+      }))
   }
 
   useEffect(() => {
@@ -205,11 +196,22 @@ export function Quiz() {
             userAnswer: typeof answer === 'number' && Number.isInteger(answer) && answer >= 0 &&
               answer < question.options.length ? answer : null,
             flagged: saved?.flagged === true,
+            responseText: typeof saved?.responseText === 'string' ? saved.responseText.slice(0, 24) : undefined,
           }
         })
+        legacySatDraft.current = examMode === 'sat' && draft.satAdaptive !== true
+        enemLanguage.current = draft.enemLanguage === 'ingles' || draft.enemLanguage === 'espanhol' ? draft.enemLanguage : undefined
+        const previous: QuizQuestion[] = []
+        let firstModule: QuizQuestion[] = []
+        if (examMode === 'sat') {
+          for (let index = 0; index < draft.module; index++) {
+            firstModule = restore(getSatModule(index, simuladoIdx, firstModule))
+            previous.push(...firstModule)
+          }
+        }
         const current = examMode === 'sat'
-          ? getSatModule(draft.module, simuladoIdx)
-          : [...new Map(getEnemMock(simuladoIdx, enemFormat).map(question => [question.id, question])).values()]
+          ? getSatModule(draft.module, simuladoIdx, firstModule)
+          : [...new Map(getEnemMock(simuladoIdx, enemFormat, enemLanguage.current).map(question => [question.id, question])).values()]
             .slice(0, count)
             .map((question, orderIndex): QuizQuestion => ({
               ...question, bank: 'enem', orderIndex, userAnswer: null, flagged: false,
@@ -217,29 +219,35 @@ export function Quiz() {
         if (current.length) {
           examSessionId.current = draft.sessionId
           setQuestions(restore(current))
-          if (examMode === 'sat') {
-            setPreviousQuestions(restore(SAT_MODULE_ORDER.slice(0, draft.module)
-              .flatMap((_, index) => getSatModule(index, simuladoIdx))))
-          }
+          if (examMode === 'sat') setPreviousQuestions(previous)
           setCurrentQuestionIndex(Math.min(draft.index, current.length - 1))
           setCurrentModule(draft.module)
           setCompletedModules(new Set(draft.completedModules))
           setShowBreak(draft.onBreak)
           setBreakTimeLeft(draft.breakTime)
-          setTimeLeft(draft.remaining)
+          if (examMode === 'enem') {
+            enemDeadline.current = Number.isSafeInteger(draft.deadline) && draft.deadline
+              ? draft.deadline : Date.now() + draft.remaining * 1000
+            setTimeLeft(Math.max(0, Math.ceil((enemDeadline.current - Date.now()) / 1000)))
+            setEssayText(typeof draft.essayText === 'string' ? draft.essayText.slice(0, 20000) : '')
+          } else {
+            setTimeLeft(draft.remaining)
+          }
           setSessionTime(draft.elapsed)
           setQuizCompleted(draft.finished)
           return
         }
       }
     }
+    legacySatDraft.current = false
+    enemLanguage.current = quizState.enemLanguage === 'espanhol' ? 'espanhol' : 'ingles'
     if (examMode) examSessionId.current = makeStudySessionId()
 
     let pool: Question[] = []
 
     if (isSimulado) {
       if (subject === 'enem') {
-        pool = getEnemMock(simuladoIdx, enemFormat)
+        pool = getEnemMock(simuladoIdx, enemFormat, enemLanguage.current)
       } else if (subject === 'sat') {
         setQuestions(getSatModule(0, simuladoIdx))
         setTimeLeft(SAT_MODULE_TIMES.RW1)
@@ -283,7 +291,8 @@ export function Quiz() {
       pool = pool.sort(() => Math.random() - 0.5)
     }
 
-    pool = [...new Map(pool.map(question => [question.id, question])).values()].slice(0, count)
+    pool = [...new Map(pool.map(question => [question.id, question])).values()]
+    if (!isAdaptive) pool = pool.slice(0, count)
 
     const ordered: QuizQuestion[] = pool.map((q, i) => ({
       ...q,
@@ -294,27 +303,17 @@ export function Quiz() {
     }))
 
     if (isAdaptive) {
-      // Modo adaptativo: enriquece com TRI e escolhe a primeira questão com
-      // máxima informação em θ = 0 (nível médio).
-      const enriched = ordered.map(q => ({
-        ...q,
-        tri: q.tri ?? getTriParameters(q),
-      }))
-      setAdaptivePool(enriched)
-      setAskedIds(new Set())
-
-      let first: QuizQuestion | null = null
-      let bestScore = -Infinity
-      for (const q of enriched) {
-        const item = q.tri ?? getTriParameters(q)
-        const score = itemInformation(0, item)
-        if (score > bestScore) {
-          bestScore = score
-          first = q
-        }
-      }
-      setQuestions(first ? [first] : ordered)
-      if (first) setAskedIds(new Set([first.id]))
+      const events = user?.studyOverview?.learningEvents
+        ?? user?.studySessions?.filter(session => session.type === 'ESTUDO' || session.type === 'REVISÃO')
+          .slice(0, 200).flatMap(({ answers, date, id }) =>
+            answers.map((answer, order) => ({ answer, date, sessionId: id, order })))
+        ?? []
+      profile.current = buildLearningProfiles(events)
+      const candidates = ordered.map(toCandidate)
+      setAdaptivePool(candidates)
+      const first = selectAdaptiveQuestion(candidates, new Set(), [], profile.current)
+      setQuestions(first ? [first] : [])
+      setAskedIds(new Set(first ? [questionKey(first)] : []))
     } else {
       setAdaptivePool([])
       setAskedIds(new Set())
@@ -329,13 +328,19 @@ export function Quiz() {
     setShowEssay(false)
     setEssayText('')
 
-    setTimeLeft(isSimulado && subject === 'enem' ? ENEM_FORMATS[enemFormat].minutes * 60 : 0)
+    if (examMode === 'enem') {
+      const seconds = ENEM_FORMATS[enemFormat].minutes * 60
+      enemDeadline.current = Date.now() + seconds * 1000
+      setTimeLeft(seconds)
+    } else {
+      setTimeLeft(0)
+    }
   }, [quizState, navigate, bankStatus, owner, examMode, enemFormat, location.key])
 
   useLayoutEffect(() => {
     const sessionId = examSessionId.current
     if (!owner || !examMode || !questions.length || !sessionId) return
-    if (quizCompleted && saveStatus === 'saved') {
+    if (quizCompleted && saveStatus === 'saved' && (!canWriteEssay || !essayText.trim() || redacaoResultado)) {
       clearExamDraft(owner, examMode, sessionId, enemFormat)
       return
     }
@@ -344,16 +349,19 @@ export function Quiz() {
       index: currentQuestionIndex, module: currentModule, completedModules: [...completedModules],
       onBreak: showBreak, breakTime: breakTimeLeft, remaining: timeLeft, elapsed: sessionTime,
       finished: quizCompleted,
-      answers: Object.fromEntries(resultQuestions.filter(q => q.userAnswer !== null || q.flagged)
-        .map(q => [q.id, { answer: q.userAnswer, flagged: q.flagged }])),
+      ...(examMode === 'sat' && { satAdaptive: !legacySatDraft.current }),
+      ...(examMode === 'enem' && { deadline: enemDeadline.current ?? undefined, enemLanguage: enemLanguage.current }),
+      ...(canWriteEssay && essayText && { essayText }),
+      answers: Object.fromEntries(resultQuestions.filter(q => q.userAnswer !== null || q.flagged || q.responseText)
+        .map(q => [q.id, { answer: q.userAnswer, flagged: q.flagged, responseText: q.responseText }])),
     }, enemFormat)
   }, [owner, examMode, enemFormat, questions.length, quizCompleted, saveStatus, simuladoIndex, location.key,
     currentQuestionIndex, currentModule, completedModules, showBreak, breakTimeLeft, timeLeft,
-    sessionTime, resultQuestions])
+    sessionTime, resultQuestions, canWriteEssay, essayText, redacaoResultado])
 
   // Timer do módulo/questão
   useEffect(() => {
-    if (!timeLeft || timeLeft <= 0 || quizCompleted || showEssay) return
+    if (examMode === 'enem' || timeLeft <= 0 || quizCompleted || showEssay) return
 
     timerRef.current = window.setInterval(() => {
       setTimeLeft(t => {
@@ -366,7 +374,23 @@ export function Quiz() {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
     }
-  }, [timeLeft, quizCompleted, showEssay])
+  }, [timeLeft, quizCompleted, showEssay, examMode])
+
+  useEffect(() => {
+    if (examMode !== 'enem' || !questions.length || quizCompleted) return
+    const syncClock = () => {
+      if (enemDeadline.current !== null) {
+        setTimeLeft(Math.max(0, Math.ceil((enemDeadline.current - Date.now()) / 1000)))
+      }
+    }
+    syncClock()
+    const interval = window.setInterval(syncClock, 250)
+    document.addEventListener('visibilitychange', syncClock)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', syncClock)
+    }
+  }, [examMode, questions.length, quizCompleted])
 
   const advanceSatModule = () => {
     if (currentModule === SAT_MODULE_ORDER.length - 1) {
@@ -389,10 +413,10 @@ export function Quiz() {
     if (isSimulado && subject === 'sat' && questions.length > 0 && timeLeft === 0 && !quizCompleted && !showBreak) {
       advanceSatModule()
     }
-    if (isSimulado && subject === 'enem' && questions.length > 0 && timeLeft === 0) {
+    if (examMode === 'enem' && questions.length > 0 && timeLeft === 0 && !quizCompleted) {
       setQuizCompleted(true)
     }
-  }, [timeLeft, isSimulado, subject, quizCompleted, showBreak, questions.length])
+  }, [timeLeft, isSimulado, subject, examMode, quizCompleted, showBreak, questions.length])
 
   // Timer de sessão (tempo total gasto)
   useEffect(() => {
@@ -429,32 +453,41 @@ export function Quiz() {
 
   const [selectedAnswerLocal, setSelectedAnswerLocal] = useState<number | null>(null)
 
-  const handleSelectAnswer = (answerIndex: number) => {
+  const handleSelectAnswer = (answerIndex: number | null, responseText?: string) => {
     // Marca a alternativa como selecionada, SEM confirmar e SEM feedback de acerto/erro.
     // O usuário pode mudar de ideia a qualquer momento; a validação ocorre apenas ao final do simulado.
+    const { elapsed, started } = activeTime.current
+    const seconds = Math.round((elapsed + (started ? performance.now() - started : 0)) / 1000)
+    const measured = !isSimulado && answerIndex !== null && seconds >= 2 && seconds <= 900 ? seconds : undefined
     setQuestions(prev => {
       const newQuestions = [...prev]
       newQuestions[currentQuestionIndex] = {
         ...newQuestions[currentQuestionIndex],
         userAnswer: answerIndex,
+        responseText,
+        responseSeconds: newQuestions[currentQuestionIndex].responseSeconds ?? measured,
       }
       return newQuestions
     })
 
     setSelectedAnswerLocal(answerIndex)
-    setIsAnswered(true) // agora significa "fez uma seleção" (não "confirmou")
+    setIsAnswered(answerIndex !== null)
   }
 
   const handleNext = () => {
-    // Modo adaptativo: escolhe a próxima questão com base no θ da sessão
-    // (máxima informação no θ atual), conforme o modelo MST do SAT / estudo adaptativo.
     if (isAdaptive) {
+      if (currentQuestionIndex + 1 < questions.length) {
+        handleGoToQuestion(currentQuestionIndex + 1)
+        return
+      }
       if (questions.length >= (quizState?.count ?? 0)) {
         setQuizCompleted(true)
         return
       }
-      const theta = computeTheta(questions)
-      const nextQ = pickNextAdaptiveQuestion(theta)
+      const answers = questions.flatMap(question => question.userAnswer === null ? [] : [{
+        question: toCandidate(question), correct: question.userAnswer === question.answer,
+      }])
+      const nextQ = selectAdaptiveQuestion(adaptivePool, askedIds, answers, profile.current)
       if (!nextQ) {
         setQuizCompleted(true)
         return
@@ -463,7 +496,7 @@ export function Quiz() {
         ...prev,
         { ...nextQ, orderIndex: prev.length, userAnswer: null, flagged: false },
       ])
-      setAskedIds(prev => new Set(prev).add(nextQ.id))
+      setAskedIds(prev => new Set(prev).add(questionKey(nextQ)))
       setCurrentQuestionIndex(prev => prev + 1)
       setSelectedAnswerLocal(null)
       setIsAnswered(false)
@@ -477,7 +510,12 @@ export function Quiz() {
         advanceSatModule()
         return
       }
-      setQuizCompleted(true)
+      if (canWriteEssay && !redacaoResultado) {
+        setEssayFromFinish(true)
+        setShowEssay(true)
+      } else {
+        setQuizCompleted(true)
+      }
       return
     }
     setCurrentQuestionIndex(prev => prev + 1)
@@ -493,7 +531,7 @@ export function Quiz() {
     setShowBreak(false)
     setPreviousQuestions(prev => [...prev, ...questions])
     setCurrentModule(currentModule + 1)
-    setQuestions(getSatModule(currentModule + 1, simuladoIndex))
+    setQuestions(getSatModule(currentModule + 1, simuladoIndex, questions))
     setCurrentQuestionIndex(0)
     setSelectedAnswerLocal(null)
     setIsAnswered(false)
@@ -503,19 +541,13 @@ export function Quiz() {
     setTimeLeft(SAT_MODULE_TIMES[nextModuleCode] || 60)
   }
 
-  const handlePrevious = () => {
-    setCurrentQuestionIndex(prev => prev - 1)
-    setSelectedAnswerLocal(null)
-    setIsAnswered(false)
-    setIsCorrect(false)
-
-    // Para SAT: não resetar o timer
-  }
+  const handlePrevious = () => handleGoToQuestion(currentQuestionIndex - 1)
 
   const handleGoToQuestion = (index: number) => {
     setCurrentQuestionIndex(index)
-    setSelectedAnswerLocal(null)
-    setIsAnswered(false)
+    const answer = questions[index]?.userAnswer ?? null
+    setSelectedAnswerLocal(answer)
+    setIsAnswered(answer !== null)
     setIsCorrect(false)
 
     // Para SAT: não resetar o timer
@@ -548,11 +580,11 @@ export function Quiz() {
     setSaveError('')
     setPreviousQuestions([])
     if (isAdaptive) {
-      const first = { ...questions[0], userAnswer: null, flagged: false }
+      const first = { ...questions[0], userAnswer: null, flagged: false, responseSeconds: undefined }
       setQuestions([first])
-      setAskedIds(new Set([first.id]))
+      setAskedIds(new Set([questionKey(toCandidate(first))]))
     } else {
-      setQuestions(prev => prev.map(q => ({ ...q, userAnswer: null, flagged: false })))
+      setQuestions(prev => prev.map(q => ({ ...q, userAnswer: null, flagged: false, responseSeconds: undefined })))
     }
     setTimeLeft(0)
   }
@@ -560,20 +592,9 @@ export function Quiz() {
   const sessionResult = useMemo(() => {
     if (!quizCompleted) return null
     const type = isSimulado ? (subject === 'enem' ? 'enem' : 'sat') : 'study'
-    const theta = computeTheta(resultQuestions)
-    const sectionScores: Record<string, number> = {}
-    for (const area of new Set(resultQuestions.filter(q => q.userAnswer !== null).map(getAreaKey))) {
-      const areaTheta = computeTheta(resultQuestions.filter(q => getAreaKey(q) === area))
-      if (type === 'enem' && ['LC', 'CH', 'CN', 'MT'].includes(area)) sectionScores[area] = Math.round(thetaToEnemScale(areaTheta))
-      if (type === 'sat' && (area === 'RW' || area === 'MA')) sectionScores[area] = Math.round(thetaToSatScale(areaTheta, area))
-    }
-    const scaleScore = type === 'enem'
-      ? Math.round(thetaToEnemScale(theta))
-      : type === 'sat' && Object.keys(sectionScores).length
-        ? Object.values(sectionScores).reduce((sum, score) => sum + score, 0)
-        : null
-    return { type, theta, scaleScore, sectionScores }
-  }, [quizCompleted, resultQuestions, isSimulado, subject, getAreaKey])
+    const result = type === 'study' ? { scaleScore: null, sectionScores: {} } : scoreMockExam(type, resultQuestions)
+    return { type, ...result }
+  }, [quizCompleted, resultQuestions, isSimulado, subject])
 
   const persistResult = async () => {
     if (!sessionResult || saving.current || saveStatus === 'saved') return
@@ -591,6 +612,8 @@ export function Quiz() {
         options: q.options.length,
         selected: q.userAnswer,
         correct: q.userAnswer === q.answer,
+        ...(q.numericAnswer !== undefined && { responseText: q.responseText }),
+        ...(q.responseSeconds !== undefined && { responseSeconds: q.responseSeconds }),
       }]),
       scaleScore: sessionResult.scaleScore,
       sectionScores: sessionResult.sectionScores,
@@ -622,15 +645,19 @@ export function Quiz() {
     else if (saveStatus === 'error') void persistResult()
   }
 
-  const essayPrompt = (ENEM_MOCKS[simuladoIndex] ?? ENEM_MOCKS[0]).redacao
+  const essayPrompt = ENEM_ESSAY_PROMPTS[simuladoIndex] ?? ENEM_ESSAY_PROMPTS[0]
+  useEffect(() => {
+    questionHeading.current?.focus()
+  }, [currentQuestionIndex, currentModule])
+
   const handleSubmitEssay = async () => {
     if (essaySaving || !essayText.trim()) return
     setEssaySaving(true)
     setEssayError('')
     try {
       pendingEssay.current ??= {
-        id: makeStudySessionId(),
-        result: corrigirRedacao(essayText, essayPrompt.tema, essayPrompt.textosBase.map(item => item.texto)),
+        id: examSessionId.current ?? makeStudySessionId(),
+        result: corrigirRedacao(essayText, essayPrompt.tema, [...essayPrompt.textosBase]),
       }
       const saved = await saveEssay(pendingEssay.current.id, pendingEssay.current.result)
       setRedacaoResultado(saved.result)
@@ -642,6 +669,16 @@ export function Quiz() {
       setEssaySaving(false)
     }
   }
+
+  useEffect(() => {
+    if (!canWriteEssay || !quizCompleted || timeLeft !== 0 || !essayText.trim() || redacaoResultado || pendingEssay.current) return
+    setShowEssay(true)
+    void handleSubmitEssay()
+  }, [canWriteEssay, quizCompleted, timeLeft, essayText, redacaoResultado])
+
+  useEffect(() => {
+    if (quizCompleted && timeLeft === 0 && !essayText.trim()) setShowEssay(false)
+  }, [quizCompleted, timeLeft, essayText])
 
   if (!questions.length) {
     return (
@@ -664,7 +701,7 @@ export function Quiz() {
   }
 
   const currentQ = questions[currentQuestionIndex] ?? questions[0]
-  const progress = ((currentQuestionIndex + 1) / questions.length) * 100
+  const answeredCount = questions.filter(question => question.userAnswer !== null).length
   const isLastQuestion = currentQuestionIndex === questions.length - 1
     && (!isAdaptive || questions.length >= (quizState?.count ?? 0) || askedIds.size >= adaptivePool.length)
   const nextLabel = !isLastQuestion ? 'Próxima'
@@ -708,47 +745,37 @@ export function Quiz() {
           </div>
           <Progress value={(acertos / resultQuestions.length) * 100} max={100} size="lg" variant="primary" className="mb-8" />
 
-          {/* Nota na escala oficial derivada do θ (TRI) */}
-          {sessionResult && (sessionResult.type === 'enem' || sessionResult.type === 'sat') && (
-            <div className="mb-8 p-6 bg-bg-soft rounded-radius-lg border border-border">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-ui-xs text-text-muted font-medium">
-                  {sessionResult.type === 'enem' ? (enemFormat === 'full' ? 'TRI estimada' : 'TRI estimada do recorte') : 'Pontuação SAT estimada'}
-                </span>
-                <span className="font-display text-display-lg text-text">
-                  {sessionResult.scaleScore}
-                </span>
-                {sessionResult.type === 'sat' && (
-                  <span className="text-ui-xs text-text-muted"> {Object.entries(sessionResult.sectionScores)
-                    .map(([s, v]) => `${s}: ${v}`)
-                    .join('  •  ')}</span>
+          {sessionResult && sessionResult.type !== 'study' && (
+            <section aria-label="Estimativa de pontuação" className="mb-6 space-y-3 rounded-radius-lg border border-border bg-bg-soft p-4 text-left sm:p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-display text-xl font-semibold text-text">
+                  {sessionResult.type === 'enem' ? 'TRI estimada por área' : 'Pontuação SAT estimada'}
+                </h2>
+                {sessionResult.scaleScore !== null && (
+                  <p className="font-display text-2xl font-bold text-accent-blue">{sessionResult.scaleScore} <span className="text-sm font-medium text-text-muted">de 1600</span></p>
                 )}
               </div>
-              <p className="text-ui-sm text-text-muted">
-                Proficiência estimada θ = {sessionResult.theta.toFixed(2)}{' '}
-                {sessionResult.type === 'enem'
-                  ? '(escala 0–1000)'
-                  : '(escala 200–800 por seção; total 400–1600)'}
+              <dl className="grid gap-2 sm:grid-cols-2">
+                {Object.entries(sessionResult.sectionScores).map(([section, score]) => (
+                  <div key={section} className="flex justify-between gap-2 rounded-radius-md border border-border bg-bg-card px-3 py-2">
+                    <dt className="text-sm text-text-muted">{EXAM_SCORE_LABELS[section] ?? section}</dt>
+                    <dd className="font-semibold tabular-nums">{score}</dd>
+                  </div>
+                ))}
+              </dl>
+              {Object.keys(sessionResult.sectionScores).length === 0 && <p className="text-sm text-text-muted">Sem dados suficientes para estimar uma área ou seção.</p>}
+              <p className="text-sm text-text-muted">
+                {sessionResult.type === 'enem' ? 'Estimativa 3PL por área com parâmetros aproximados pela NEON. A redação é avaliada separadamente.'
+                  : legacySatDraft.current ? 'Este simulado foi iniciado no formato anterior. A estimativa usa parâmetros aproximados pela NEON.'
+                    : 'Estimativa por seção de 200 a 800. Dois itens de treino por módulo ficam fora da pontuação.'}
               </p>
-            </div>
+            </section>
           )}
           {saveStatus === 'saving' && <p role="status" className="mb-4 text-text-muted">Salvando sessão…</p>}
           {saveStatus === 'error' && <p role="alert" className="mb-4 text-red-500">{saveError}</p>}
-          {canWriteEssay && !redacaoResultado && (
-            <div className="mb-8">
-              <Badge variant="default" className="mb-3">Redação ENEM</Badge>
-              <p className="text-text-muted mb-4">Que tal escrever sua redação agora? Você pode pular e ver o desempenho diretamente.</p>
-              <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                <Button variant="primary" onClick={() => setShowEssay(true)} className="w-full sm:w-auto">
-                  <Edit3 className="w-4 h-4 mr-2" /> Escrever Redação
-                </Button>
-                <Button variant="secondary" onClick={handleFinish} disabled={saveStatus === 'saving' || saveStatus === 'idle'} className="w-full sm:w-auto">
-                  <ArrowRight className="w-4 h-4 mr-2" /> {saveStatus === 'error' ? 'Tentar salvar novamente' : 'Pular Redação'}
-                </Button>
-              </div>
-            </div>
+          {redacaoResultado && (
+            <p className="mb-4 text-sm text-text-muted">Nota estimada da redação: <strong className="text-text">{redacaoResultado.total}/1000</strong>. O feedback por competência está em Desempenho.</p>
           )}
-          {(!canWriteEssay || redacaoResultado) && (
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               {!isSimulado && (
                 <Button variant="secondary" onClick={handleRestart} disabled={saveStatus !== 'saved'} className="w-full sm:w-auto">
@@ -759,7 +786,6 @@ export function Quiz() {
                 <ArrowRight className="w-4 h-4 mr-2" /> {saveStatus === 'error' ? 'Tentar salvar novamente' : 'Ver Desempenho'}
               </Button>
             </div>
-          )}
         </Card>
 
         {/* Revisão com gabarito completo (liberada apenas AO FINAL do simulado) */}
@@ -798,7 +824,7 @@ export function Quiz() {
                       {isCorrect ? 'Correta' : 'Incorreta'}
                     </span>
                   </div>
-                  <p className="text-ui-base text-text mb-3">{q.text}</p>
+                  <p className="text-ui-base text-text mb-3"><QuestionContent text={q.text} /></p>
                   <div className="space-y-2 mb-3 text-ui-sm">
                     <div className="flex items-start gap-2">
                       <span className="text-text-muted">Sua resposta:</span>{' '}
@@ -806,7 +832,7 @@ export function Quiz() {
                         <span className="text-text-muted italic">Não respondida</span>
                       ) : (
                         <span className={isCorrect ? 'text-green-600 font-medium' : 'text-red-600 font-medium'}>
-                          {q.options[userAnswerIndex]}
+                          {q.responseText ?? q.options[userAnswerIndex]}
                         </span>
                       )}
                     </div>
@@ -830,25 +856,26 @@ export function Quiz() {
 
   if (showEssay) {
     return (
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        <Card variant="elevated" className="p-8 min-h-[600px]">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <Badge variant="default" className="mb-2">Redação ENEM</Badge>
-              <h1 className="font-display text-display-lg text-text mb-2">Tema da Redação</h1>
-              <p className="text-ui-lg text-text-muted max-w-2xl">
-                {essayPrompt.tema}
-              </p>
+      <div className="mx-auto max-w-5xl">
+        <Card padding="none" className="space-y-4 p-4 sm:p-6">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Badge variant="outline">Proposta de treino · ENEM</Badge>
+              <span className="rounded-radius-md bg-[var(--accent-blue-light)] px-3 py-2 font-mono text-sm text-accent-blue">
+                {timeLeft ? `${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, '0')}` : 'Tempo encerrado'}
+              </span>
             </div>
-            <div className="text-right">
-              <span className="font-display text-display-sm text-accent-blue">Dissertativo-argumentativo</span>
-            </div>
+            <h1 className="font-display text-display-sm">Tema da <span className="text-gradient">redação</span></h1>
+            <p className="max-w-2xl text-lg font-semibold text-text">{essayPrompt.tema}</p>
+            <p className="max-w-2xl text-sm leading-relaxed text-text-muted">
+              Escreva um texto dissertativo-argumentativo que defenda um ponto de vista e proponha uma intervenção que respeite os direitos humanos.
+            </p>
           </div>
           <div className="border border-border rounded-radius-lg p-4 mb-6 bg-bg-soft/30">
-            <p className="text-ui-sm text-text-muted mb-3">Textos base para leitura:</p>
+            <p className="text-ui-sm text-text-muted mb-3">Textos motivadores autorais</p>
             <div className="space-y-3 text-text-muted text-ui-sm">
-              {essayPrompt.textosBase.map((item, index) => (
-                <p key={index}><strong>{index + 1}.</strong> {item.texto}</p>
+              {essayPrompt.textosBase.map((text, index) => (
+                <p key={index}><strong>{index + 1}.</strong> {text}</p>
               ))}
             </div>
           </div>
@@ -860,18 +887,21 @@ export function Quiz() {
               setEssayText(e.target.value)
               setEssayError('')
             }}
-            disabled={essaySaving}
+            disabled={essaySaving || timeLeft === 0}
             maxLength={20000}
             className="w-full min-h-[400px] p-4 bg-bg-soft border border-border rounded-radius-lg text-ui-base text-text resize-none focus:outline-none focus:ring-2 focus:ring-accent-blue"
-            placeholder="Escreva sua redação aqui (mínimo 7 linhas, máximo 30 linhas)..."
+            placeholder="Escreva sua redação aqui…"
           />
           {essayError && <p role="alert" className="mt-3 text-red-500">{essayError}</p>}
-          <div className="mt-4 flex justify-between items-center">
-            <span className="text-ui-xs text-text-muted">{essayText.trim().split(/\s+/).filter(Boolean).length} palavras</span>
-            <div className="flex gap-3">
-              <Button variant="secondary" onClick={() => setShowEssay(false)} disabled={essaySaving}>Voltar às questões</Button>
-              <Button variant="primary" onClick={handleSubmitEssay} disabled={!essayText.trim()} loading={essaySaving}>
-                <Send className="w-4 h-4 mr-2" /> Enviar Redação
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-ui-xs text-text-muted">Na folha oficial, escreva de 8 a 30 linhas. A correção aqui é uma estimativa.</span>
+            <div className="flex flex-wrap gap-2">
+              {timeLeft > 0 && <Button variant="secondary" onClick={() => setShowEssay(false)} disabled={essaySaving}>Voltar às questões</Button>}
+              {essayFromFinish && timeLeft > 0 && !essayText.trim() && (
+                <Button variant="secondary" disabled={essaySaving} onClick={() => { setShowEssay(false); setQuizCompleted(true) }}>Finalizar sem redação</Button>
+              )}
+              <Button variant="primary" onClick={handleSubmitEssay} disabled={!essayText.trim()} loading={essaySaving} className="!text-white">
+                <Send className="w-4 h-4 mr-2" /> {timeLeft === 0 ? 'Tentar entregar redação' : 'Entregar prova'}
               </Button>
             </div>
           </div>
@@ -932,256 +962,149 @@ export function Quiz() {
   }
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
-        <div>
-          <Badge variant="primary" className="mb-2">
-            {isSimulado ? 'Simulado' : 'Estudo'} {quizState?.mode?.toUpperCase() ?? ''}
-            {isSimulado && simuladoIndex !== undefined && (
-              <span className="ml-2 text-ui-xs text-text-muted">Simulado {simuladoIndex + 1}{examMode === 'enem' && ` · ${ENEM_FORMATS[enemFormat].label}`}</span>
-            )}
+    <div className="mx-auto max-w-5xl space-y-4">
+      <header className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline">
+            {examMode === 'enem' ? `ENEM · ${ENEM_FORMATS[enemFormat].label}` :
+              examMode === 'sat' ? 'SAT Digital' : quizState?.questionRefs ? 'Revisão' : 'Sessão de estudo'}
           </Badge>
-          <h1 className="font-display text-display-lg text-text mb-1">
-            Questão {currentQuestionIndex + 1} de {questions.length}
-          </h1>
-          <p className="text-ui-sm text-text-muted">
-            {currentQ.topic} • {difficultyLabel[currentQ.difficulty]}
-          </p>
+          {isSimulado && <span className="text-xs text-text-muted">Simulado {simuladoIndex + 1}</span>}
         </div>
-        {isSimulado && timeLeft > 0 && (
-          <div className="flex items-center gap-2 px-3 py-1 bg-bg-soft border border-border rounded-radius-lg">
-            <Clock className="w-4 h-4 text-text-muted" />
-            <span className="font-mono text-ui-sm text-text">{Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, '0')}</span>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1">
+            <h1 className="font-display text-3xl font-bold tracking-tight text-text sm:text-5xl">
+              Questão <span className="text-gradient">{currentQuestionIndex + 1} de {isAdaptive ? Math.min(quizState?.count ?? 0, adaptivePool.length) : questions.length}</span>
+            </h1>
+            <p className="break-words text-sm text-text-muted">{currentQ.topic} · {difficultyLabel[currentQ.difficulty]}</p>
           </div>
-        )}
-        {isSimulado && subject === 'sat' && sessionTime > 0 && (
-          <div className="flex items-center gap-2 px-3 py-1 bg-bg-soft border border-border rounded-radius-lg ml-2">
-            <Timer className="w-4 h-4 text-text-muted" />
-            <span className="font-mono text-ui-sm text-text">
-              {Math.floor(sessionTime / 60)}:{String(sessionTime % 60).padStart(2, '0')}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Progress */}
-      <Progress value={progress} max={100} size="md" variant="primary" className="mb-6" />
-
-      {/* Question Card */}
-      <Card variant="elevated" className="quiz-card p-8 relative overflow-hidden min-h-[450px]">
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-start gap-6">
-          {/* Question text */}
-          <div className="flex-1">
-            <h2 className="font-display text-display-md text-text mb-6 leading-relaxed">
-              {currentQ.text}
-            </h2>
-
-            {currentQ.passage && (
-              <div className="mb-6 p-4 bg-bg-soft border border-border rounded-radius-lg">
-                <p className="text-ui-sm text-text-muted mb-2">Texto de apoio:</p>
-                <div className="text-ui-sm text-text" dangerouslySetInnerHTML={{ __html: currentQ.passage }} />
-              </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {isSimulado && timeLeft > 0 && (
+              <span className="inline-flex items-center gap-2 rounded-radius-md border border-accent-blue/25 bg-[var(--accent-blue-light)] px-3 py-2 text-accent-blue">
+                <Clock className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only">Tempo restante </span>
+                <span className="font-mono text-sm tabular-nums">{Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, '0')}</span>
+              </span>
             )}
+            {examMode === 'sat' && sessionTime > 0 && (
+              <span className="inline-flex items-center gap-2 rounded-radius-md border border-border bg-bg-soft px-3 py-2">
+                <Timer className="h-4 w-4 text-text-muted" aria-hidden="true" />
+                <span className="sr-only">Tempo total </span>
+                <span className="font-mono text-sm tabular-nums">{Math.floor(sessionTime / 60)}:{String(sessionTime % 60).padStart(2, '0')}</span>
+              </span>
+            )}
+          </div>
+        </div>
+        {!isAdaptive && <Progress value={answeredCount} max={questions.length} animate={false} size="sm" aria-label="Questões respondidas" />}
+      </header>
 
-            <div className="space-y-3">
-              {currentQ.options.map((alt, i) => {
-                const isUserAnswer = i === selectedAnswerLocal
-                const isCorrectAlternative = i === currentQ.answer
-
-                let optionClasses =
-                  'bg-bg-soft border border-border hover:border-accent-blue/30 hover:bg-bg-card'
-                let optionIcon: React.ReactNode = (
-                  <span className="text-ui-xs font-medium text-text-muted">
-                    {String.fromCharCode(65 + i)}
-                  </span>
-                )
-
-                if (quizCompleted) {
-                  // Gabarito liberado apenas ao final do simulado
-                  if (isCorrectAlternative) {
-                    optionClasses = 'bg-green-50 border border-green-200 text-green-900'
-                    optionIcon = <CheckCircle className="w-3 h-3 text-white" />
-                  } else if (isUserAnswer) {
-                    optionClasses = 'bg-red-50 border border-red-200 text-red-900'
-                    optionIcon = <X className="w-3 h-3 text-white" />
-                  } else {
-                    optionClasses = 'bg-bg-soft border border-border text-text-muted'
-                    optionIcon = <HelpCircle className="w-3 h-3 text-text-muted" />
-                  }
-                } else if (isUserAnswer) {
-                  // Durante a prova: destaca apenas a alternativa selecionada,
-                  // sem revelar se está certa ou errada (sem verde/vermelho).
-                  optionClasses =
-                    'bg-blue-50 border border-blue-200 text-blue-900 ring-1 ring-blue-300'
-                  optionIcon = (
-                    <span className="text-ui-xs font-medium text-blue-700 bg-blue-100 rounded-full">
-                      {String.fromCharCode(65 + i)}
-                    </span>
-                  )
-                }
-
+      <Card variant="default" padding="none" className="quiz-card overflow-hidden border-accent-blue/25">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-b border-border bg-gradient-to-r from-accent-blue/10 to-bg-card px-3 py-2 sm:px-5">
+          <Button type="button" variant={currentQ.flagged ? 'outline' : 'ghost'} size="sm"
+            aria-pressed={currentQ.flagged} onClick={handleToggleFlag} className="min-h-11"
+            leftIcon={<Star className={cn('h-4 w-4', currentQ.flagged && 'fill-accent-blue')} aria-hidden="true" />}>
+            {currentQ.flagged ? 'Marcada' : 'Marcar para revisar'}
+          </Button>
+        </div>
+        <div className="space-y-4 p-4 sm:p-6">
+          {currentQ.passage && (
+            <div className="space-y-1 rounded-radius-md border border-border bg-bg-soft p-4 text-sm leading-relaxed">
+              <p className="font-semibold text-text">Texto de apoio</p>
+              <p className="whitespace-pre-line break-words">{currentQ.passage}</p>
+            </div>
+          )}
+          <h2 ref={questionHeading} tabIndex={-1} className="scroll-mt-20 whitespace-pre-line break-words font-display text-lg font-semibold leading-relaxed text-text outline-none sm:text-xl">
+            <QuestionContent text={currentQ.text} />
+          </h2>
+          {currentQ.numericAnswer !== undefined ? (
+            <div className="grid max-w-xs gap-2">
+              <label htmlFor="sat-numeric-answer" className="text-sm font-semibold">Resposta numérica</label>
+              <input id="sat-numeric-answer" type="text" autoComplete="off" maxLength={24} aria-describedby="sat-answer-format"
+                className="min-h-12 rounded-radius-md border border-border-strong px-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue"
+                value={currentQ.responseText ?? ''}
+                onChange={event => {
+                  const input = event.target.value
+                  const value = parseSatNumber(input)
+                  handleSelectAnswer(value === null ? null : Math.abs(value - currentQ.numericAnswer!) < 1e-9 ? 1 : 0, input)
+                }} />
+              <p id="sat-answer-format" className="text-xs text-text-muted">Use inteiro, decimal com ponto ou fração, como 3/4.</p>
+            </div>
+          ) : (
+            <div role="group" aria-label="Alternativas" className="space-y-2">
+              {currentQ.options.map((alternative, index) => {
+                const selected = index === selectedAnswerLocal
                 return (
-                  <button
-                    key={i}
-                    onClick={() => handleSelectAnswer(i)}
-                    className={cn(
-                      'w-full flex items-start gap-3 p-4 text-left rounded-radius-lg transition-all duration-fast',
-                      optionClasses,
-                    )}
-                  >
-                    <div className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 transition-colors">
-                      {optionIcon}
-                    </div>
-                    <span className="font-medium">{alt}</span>
+                  <button key={index} type="button" aria-pressed={selected} onClick={() => handleSelectAnswer(index)}
+                    className={cn('w-full flex min-h-12 items-start gap-3 rounded-radius-md border px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue sm:text-base',
+                      selected ? 'border-accent-blue bg-[var(--accent-blue-light)] text-accent-blue' : 'border-border bg-bg-card hover:border-accent-blue/40 hover:bg-bg-soft')}>
+                    <span className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-radius-md text-xs font-semibold',
+                      selected ? 'bg-accent-blue !text-white' : 'bg-bg-soft text-text-muted')}>
+                      {String.fromCharCode(65 + index)}
+                    </span>
+                    <span className="min-w-0 self-center whitespace-pre-line break-words"><QuestionContent text={alternative} /></span>
                   </button>
                 )
               })}
             </div>
-          </div>
-
-          {/* Sidebar controls */}
-          <div className="lg:w-64 flex flex-col gap-4">
-            <div className="flex items-center justify-between p-4 bg-bg-soft rounded-radius-lg border border-border">
-              <div>
-                <div className="font-medium text-text">Questão atual</div>
-                <div className="font-display text-display-sm text-accent-blue">
-                  {currentQuestionIndex + 1} / {questions.length}
-                </div>
-              </div>
-              <button
-                onClick={handleToggleFlag}
-                className={cn(
-                  'p-2 rounded-lg transition-colors',
-                  questions[currentQuestionIndex].flagged
-                    ? 'text-accent-blue bg-accent-blue/10'
-                    : 'text-text-muted hover:bg-bg-card'
-                )}
-              >
-                {questions[currentQuestionIndex].flagged ? (
-                  <Star className="w-5 h-5 fill-accent-blue" />
-                ) : (
-                  <Star className="w-5 h-5" />
-                )}
-              </button>
-            </div>
-
-            <div className="flex gap-2">
-              <Button
-                variant="ghost"
-                onClick={handlePrevious}
-                disabled={currentQuestionIndex === 0}
-                className="flex-1"
-              >
-                <ChevronLeft className="w-4 h-4 mr-2" /> Anterior
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={handleNext}
-                disabled={!isAnswered}
-                className="flex-1"
-              >
-                {nextLabel} <ArrowRight className="w-4 h-4 ml-2" />
-              </Button>
-            </div>
-
-            {canWriteEssay && (
-              <Button
-                variant="outline"
-                onClick={() => setShowEssay(true)}
-                className="w-full mt-3"
-              >
-                <Edit3 className="w-4 h-4 mr-2" /> Ir para Redação
-              </Button>
-            )}
-          </div>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-bg-soft px-3 py-3 sm:px-5">
+          <Button type="button" variant="secondary" size="sm" onClick={handlePrevious} className="min-h-11"
+            disabled={currentQuestionIndex === 0} leftIcon={<ChevronLeft className="h-4 w-4" aria-hidden="true" />}>Anterior</Button>
+          {canWriteEssay && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setShowEssay(true)} className="order-last min-h-11 w-full sm:order-none sm:w-auto"
+              leftIcon={<Edit3 className="h-4 w-4" aria-hidden="true" />}>Ir para Redação</Button>
+          )}
+          <Button type="button" size="sm" disabled={!isAnswered} onClick={handleNext} className="ml-auto min-h-11 !text-white"
+            rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}>{nextLabel}</Button>
         </div>
       </Card>
 
-      {/* Question navigation grid */}
-      <div className="mt-8">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="font-display text-display-sm text-text">Navegar pelas questões</h3>
-          <span className="text-ui-xs text-text-muted">
-            {questions.filter(q => q.userAnswer !== null).length}/{questions.length} respondidas
-          </span>
+      <details className="group rounded-radius-lg border border-border bg-bg-card">
+        <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue">
+          <span className="flex-1 font-semibold">Navegar pelas questões</span>
+          <span className="text-xs text-text-muted">{answeredCount}/{questions.length} respondidas</span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-accent-blue group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="space-y-3 border-t border-border p-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2">
+            {questions.map((question, index) => {
+              const current = index === currentQuestionIndex
+              const answered = question.userAnswer !== null
+              const label = `Questão ${index + 1}${answered ? ', respondida' : ''}${question.flagged ? ', marcada para revisar' : ''}`
+              return (
+                <button key={question.id} type="button" aria-current={current ? 'step' : undefined} aria-label={label}
+                  onClick={() => handleGoToQuestion(index)}
+                  className={cn('relative grid min-h-11 place-items-center rounded-radius-md border text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue',
+                    current ? 'border-accent-blue bg-accent-blue !text-white' :
+                      answered ? 'border-accent-blue/25 bg-[var(--accent-blue-light)] text-accent-blue' : 'border-border bg-bg-soft text-text-muted')}>
+                  {index + 1}
+                  {question.flagged && <Flag className="absolute right-1 top-1 h-3 w-3 fill-amber-400 text-amber-700" aria-hidden="true" />}
+                </button>
+              )
+            })}
+          </div>
+          <p className="text-xs text-text-muted">Azul indica resposta registrada. A bandeira indica uma questão marcada para revisar.</p>
         </div>
-        <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2">
-          {questions.map((q, i) => {
-            const isFlagged = q.flagged
-            const isAnswered = q.userAnswer !== null
-            const isCurrent = i === currentQuestionIndex
-            const wasCorrect = q.answer === q.userAnswer
-
-            // Durante o simulado (gabarito bloqueado): questões respondidas aparecem
-            // em azul, sem revelar se estão corretas ou incorretas. Ao final, com o
-            // gabarito liberado, mostra verde (correto) / vermelho (incorreto).
-            return (
-              <button
-                key={i}
-                onClick={() => handleGoToQuestion(i)}
-                className={cn(
-                  'aspect-square rounded-radius-lg flex items-center justify-center text-ui-xs font-medium transition-all',
-                  isCurrent
-                    ? 'bg-accent-blue text-white ring-2 ring-accent-blue ring-offset-1'
-                    : quizCompleted && isAnswered
-                      ? wasCorrect
-                        ? 'bg-green-50 border border-green-200 text-green-700'
-                        : 'bg-red-50 border border-red-200 text-red-700'
-                      : isAnswered
-                        ? 'bg-blue-50 border border-blue-200 text-blue-700'
-                        : isFlagged
-                          ? 'bg-amber-50 border border-amber-200 text-amber-700'
-                          : 'bg-bg-soft border border-border text-text-muted hover:bg-bg-card',
-                )}
-                title={`Questão ${i + 1}${isFlagged ? ' (marcada)' : ''}${isAnswered ? ' (respondida)' : ''}${
-                  quizCompleted && isAnswered ? ` • ${wasCorrect ? 'correta' : 'incorreta'}` : ''
-                }`}
-              >
-                {i + 1}
-                {isFlagged && (
-                  <Flag className="w-3 h-3 absolute top-1 right-1 fill-amber-500" />
-                )}
-              </button>
-            )
-          })}
-        </div>
-        <p className="text-ui-xs text-text-muted mt-2">
-          {quizCompleted
-            ? 'Verde = correto • Vermelho = incorreto • Azul = respondida • Amarelo = marcada para revisão'
-            : 'Azul = respondida • Amarelo = marcada para revisão • Gabarito liberado ao final do simulado'}
-        </p>
-      </div>
-
-      {/* Bottom navigation */}
-      <div className="mt-6 flex justify-between items-center">
-        <div className="flex gap-2">
-          <Button
-            variant="ghost"
-            onClick={handlePrevious}
-            disabled={currentQuestionIndex === 0}
-            className="px-6 py-3"
-          >
-            <ChevronLeft className="w-4 h-4 mr-2" /> Anterior
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={handleNext}
-            disabled={!isAnswered}
-            className="px-6 py-3"
-          >
-            {nextLabel} <ArrowRight className="w-4 h-4 ml-2" />
-          </Button>
-        </div>
-
-        <div className="text-right">
-          {isSimulado && (
-            <Badge variant="default">
-              {questions.filter(q => q.userAnswer !== null).length}/{questions.length} respondidas
-            </Badge>
-          )}
-        </div>
-      </div>
+      </details>
     </div>
   )
+}
+
+function QuestionContent({ text }: { text: string }) {
+  const segments = text.split(/!\[([^\]]*)\]\((https:\/\/enem\.dev\/[^\s)]+)\)/g)
+  if (segments.length === 1) return <>{text}</>
+  return <>{segments.map((segment, index) => {
+    if (index % 3 === 0) return segment
+    if (index % 3 === 2) return null
+    return <QuestionImage key={index + ':' + segments[index + 1]} url={segments[index + 1]} alt={segment} />
+  })}</>
+}
+
+function QuestionImage({ url, alt }: { url: string; alt: string }) {
+  const [unavailable, setUnavailable] = useState(false)
+  if (unavailable) return <span className="my-2 block text-sm text-text-muted">Imagem da questão indisponível.</span>
+  return <img src={url} alt={alt || 'Imagem de apoio da questão'} referrerPolicy="no-referrer"
+    className="my-3 block max-h-96 max-w-full rounded-radius-md object-contain"
+    onError={() => setUnavailable(true)} />
 }

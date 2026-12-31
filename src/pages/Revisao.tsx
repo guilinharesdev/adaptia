@@ -28,7 +28,7 @@ export function Revisao() {
     if (subjectFilter && r.subject !== subjectFilter) return false
     if (topicFilter && r.topic !== topicFilter) return false
     if (difficultyFilter && r.question?.difficulty !== Number(difficultyFilter)) return false
-    if (filter === 'all') return true
+    if (filter === 'all') return r.kind !== 'retention' || r.dueDate === 'Hoje' || r.overdue
     if (filter === 'today') return r.dueDate === 'Hoje' || r.overdue
     if (filter === 'overdue') return r.overdue
     if (filter === 'upcoming') return r.dueDate !== 'Hoje' && !r.overdue
@@ -60,7 +60,7 @@ export function Revisao() {
   }
 
   const filters = [
-    { id: 'all', label: 'Todas', count: allReviews.length },
+    { id: 'all', label: 'Pendentes', count: todayCount },
     { id: 'today', label: 'Para hoje', count: todayCount },
     { id: 'overdue', label: 'Atrasadas', count: overdueCount },
     { id: 'upcoming', label: 'Próximas', count: upcomingCount },
@@ -71,7 +71,7 @@ export function Revisao() {
       <header className="space-y-3">
         <Badge variant="outline">Revisão espaçada</Badge>
         <h1 className="font-display text-4xl font-bold tracking-tight text-text sm:text-display-lg">Hora de <span className="text-gradient">revisar</span></h1>
-        <p className="max-w-xl text-text-muted">Refaça questões que errou e acompanhe as próximas revisões.</p>
+        <p className="max-w-xl text-text-muted">Corrija erros e retome questões já acertadas no momento previsto pelo seu histórico.</p>
       </header>
 
       {allReviews.length > 0 && (
@@ -94,9 +94,9 @@ export function Revisao() {
         </section>
       )}
 
-      <section aria-label="Filtros das questões erradas" className="space-y-3">
+      <section aria-label="Filtros da fila de revisão" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-display-sm text-text">Questões erradas</h2>
+          <h2 className="font-display text-display-sm text-text">Fila de revisão</h2>
           {allReviews.length > 0 && <p role="status" className="text-sm text-text-muted">{filteredReviews.length} {filteredReviews.length === 1 ? 'questão encontrada' : 'questões encontradas'}</p>}
         </div>
         {allReviews.length > 0 && (
@@ -165,7 +165,7 @@ export function Revisao() {
             <CheckCircle className="h-5 w-5" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="font-semibold">{allReviews.length ? 'Nenhuma questão com esses filtros' : 'Tudo em dia'}</h3>
+            <h3 className="font-semibold">{todayCount || filter === 'upcoming' ? 'Nenhuma questão com esses filtros' : 'Tudo em dia'}</h3>
             <p className="text-sm text-text-muted">{allReviews.length ? 'Escolha outro prazo ou ajuste os filtros.' : 'As questões que você errar durante os estudos aparecem aqui.'}</p>
           </div>
           {!allReviews.length && <Link to="/estudar" className="btn-primary inline-flex"><BookOpen className="h-4 w-4" aria-hidden="true" /> Estudar agora</Link>}
@@ -190,6 +190,7 @@ export function Revisao() {
                   <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-xs text-text-muted">
                     <span>{getSubjectName(review.subject)}</span>
                     {review.question && <span>Questão {review.question.questionId}</span>}
+                    {review.kind === 'retention' && <span>· Revisão de retenção</span>}
                   </div>
                 </div>
                 <div className="ml-auto flex items-center gap-2">
